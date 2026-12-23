@@ -357,7 +357,7 @@ final class RoomScanController: NSObject, ObservableObject {
                                   width: 1.3, depth: 0.66, height: 0.73,
                                   position: RoomFitPosition(x: 1.59, z: 0.45), rotation: 0, status: "EXISTING"),
                 RoomFitFurniture(id: "sample-desk-2", type: RoomFitFurnitureType.desk.rawValue, label: "책상",
-                                  width: 0.58, depth: 0.84, height: 0.38,
+                                  width: 0.84, depth: 0.58, height: 0.38,
                                   position: RoomFitPosition(x: 1.58, z: 1.8), rotation: 90, status: "EXISTING"),
                 RoomFitFurniture(id: "sample-chair", type: RoomFitFurnitureType.deskChair.rawValue, label: "의자",
                                   width: 0.56, depth: 0.58, height: 0.73,
@@ -1329,6 +1329,7 @@ final class RoomScanController: NSObject, ObservableObject {
             let elevation: Double
             let corner: (x: Double, z: Double)
             let rotation: Double
+            /// 방 축 기준으로 차지하는 크기. 경계·겹침 계산에만 쓰고 내보내지 않는다.
             let footprint: (width: Double, depth: Double)
         }
         let scanned = capturedRoom.objects.map { object -> ScannedObject in
@@ -1396,11 +1397,9 @@ final class RoomScanController: NSObject, ObservableObject {
             let rotation = item.rotation
             let footprint = item.footprint
             let floating = type.isFloating(elevation: elevation)
-            let roundedWidth = roundedOffset(footprint.width)
-            let roundedDepth = roundedOffset(footprint.depth)
             let clampedPosition = clampFootprintCenter(
                 x: corner.x, z: corner.z,
-                footprintWidth: roundedWidth, footprintDepth: roundedDepth,
+                footprintWidth: roundedOffset(footprint.width), footprintDepth: roundedOffset(footprint.depth),
                 roomWidth: roomWidth, roomDepth: roomDepth
             )
             if abs(clampedPosition.x - corner.x) > 0.001 || abs(clampedPosition.z - corner.z) > 0.001 {
@@ -1416,8 +1415,8 @@ final class RoomScanController: NSObject, ObservableObject {
                 id: object.identifier.uuidString,
                 type: type.rawValue,
                 label: type.koreanLabel,
-                width: roundedWidth,
-                depth: roundedDepth,
+                width: roundedOffset(Double(abs(object.dimensions.x))),
+                depth: roundedOffset(Double(abs(object.dimensions.z))),
                 height: roundedOffset(height),
                 position: RoomFitPosition(x: roundedOffset(clampedPosition.x), z: roundedOffset(clampedPosition.z)),
                 rotation: rotation,
@@ -1454,12 +1453,11 @@ final class RoomScanController: NSObject, ObservableObject {
         return (clampedX, clampedZ)
     }
 
-    /// The backend's boundary/collision checks only handle 0/90/180/270 rotation and expect
-    /// width/depth to already be the object's extent along the room's x/z axes — so a desk
-    /// that's turned sideways must report its footprint with width and depth swapped rather
-    /// than its unrotated catalog dimensions. `rotationDegrees` is the room-local rotation
-    /// computed above (already corrected for the room's own yaw), snapped to the nearest
-    /// quadrant here purely to decide whether a swap applies.
+    /// An object's extent along the room's x/z axes, used only for this app's own
+    /// boundary/overlap checks. Never export it: the backend and web apply `rotation`
+    /// to the exported width/depth themselves, so swapping here as well would rotate
+    /// the size twice. `rotationDegrees` is the room-local rotation (already corrected
+    /// for the room's own yaw), snapped to the nearest quadrant to decide the swap.
     private func worldAlignedFootprint(
         rawWidth: Double,
         rawDepth: Double,
@@ -1565,6 +1563,9 @@ private enum ExportError: LocalizedError {
 }
 
 private struct RoomFitRoomJSON: Codable {
+    /// 2 = 가구 width/depth가 회전하지 않은 가구 자체의 크기. 이 값이 없으면 백엔드는
+    /// 90°/270° 가구의 크기를 바꿔 보내던 구버전 앱으로 처리한다.
+    var schemaVersion = 2
     let room: RoomFitRoom
     let walls: [RoomFitWall]
     let openings: [RoomFitOpening]

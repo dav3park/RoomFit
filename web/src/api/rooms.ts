@@ -95,7 +95,11 @@ export interface UploadedRoomCard extends SampleRoomCard {
   dimensions: string;
 }
 
+// v2: furniture width/depth are the item's own size before rotation.
+const ROOM_UPLOAD_SCHEMA_VERSION = 2;
+
 export interface RoomUploadApiRequest {
+  schemaVersion: typeof ROOM_UPLOAD_SCHEMA_VERSION;
   name: string;
   room: {
     width: number;
@@ -286,6 +290,7 @@ export function toRoomUploadRequest(room: RoomLayout): RoomUploadApiRequest {
   const halfDepth = room.depth / 2;
 
   return {
+    schemaVersion: ROOM_UPLOAD_SCHEMA_VERSION,
     name: room.name,
     room: {
       width: room.width,
@@ -868,15 +873,14 @@ function geometryByType(type: string, category: FurnitureCategory) {
   return "box" as const;
 }
 
-// iOS reports rotation as a positive-degrees-clockwise angle (yaw measured via
+// The API always reports rotation as a positive-degrees-clockwise angle (yaw measured via
 // atan2(z, x) relative to the room frame). Three.js's `rotation.y` turns a
 // positive angle the opposite way around (+Z toward +X, not +X toward +Z), so
 // applying the raw value spun every 90°/270° item backwards — 0°/180° pieces
 // happened to look fine since negating them is a no-op. Negate after
 // converting to radians to match Three.js's rotation sense.
 function normalizeRotation(rotation: number): number {
-  const radians = Math.abs(rotation) > Math.PI * 2 ? (rotation * Math.PI) / 180 : rotation;
-  return -radians;
+  return (-rotation * Math.PI) / 180;
 }
 
 function toFurnitureStatus(status: string): FurnitureStatus {

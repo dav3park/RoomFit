@@ -82,7 +82,7 @@ public class RoomService {
                 .map(opening -> toOpening(opening, wallIds))
                 .toList();
         List<Furniture> furniture = nullToEmpty(request.getFurniture()).stream()
-                .map(this::toFurniture)
+                .map(item -> toFurniture(item, request.getSchemaVersion()))
                 .toList();
 
         ClientScope scope = roomAccessService.currentScope();
@@ -102,7 +102,8 @@ public class RoomService {
     public RoomResponse replaceFurniture(Long roomId, List<RoomUploadRequest.FurnitureData> furnitureData) {
         Room room = roomAccessService.findWritableRoom(roomId);
         List<Furniture> furniture = nullToEmpty(furnitureData).stream()
-                .map(this::toFurniture)
+                // 웹 편집 결과는 항상 가구 자체 크기다. 앱 스캔 id가 남아 있어도 다시 변환하지 않는다.
+                .map(item -> toFurniture(item, UploadDimensionConvention.OWN_SIZE))
                 .toList();
 
         room.setFurniture(furniture);
@@ -159,6 +160,9 @@ public class RoomService {
         if (!positive(room.getWidth()) || !positive(room.getDepth()) || !positive(room.getHeight())) {
             throw new CustomException(ErrorCode.INVALID_ROOM_DIMENSION);
         }
+        if (!UploadDimensionConvention.isSupported(request.getSchemaVersion())) {
+            throw new CustomException(ErrorCode.INVALID_REQUEST_BODY);
+        }
     }
 
     private Wall toWall(RoomUploadRequest.WallData wall) {
@@ -206,7 +210,7 @@ public class RoomService {
         return LEGACY_CARDINAL_WALLS.contains(wall) || wallIds.contains(wall);
     }
 
-    private Furniture toFurniture(RoomUploadRequest.FurnitureData furniture) {
+    private Furniture toFurniture(RoomUploadRequest.FurnitureData furniture, Integer schemaVersion) {
         if (furniture == null || isBlank(furniture.getId()) || isBlank(furniture.getType())
                 || !positive(furniture.getWidth()) || !positive(furniture.getDepth()) || !positive(furniture.getHeight())
                 || furniture.getPosition() == null || furniture.getPosition().getX() == null
@@ -236,11 +240,14 @@ public class RoomService {
         }
 
         FurnitureStatus status = parseStatus(defaultIfBlank(furniture.getStatus(), FurnitureStatus.EXISTING.name()));
-        double rotation = RotationUtils.snapToRightAngle(furniture.getRotation() == null ? 0 : furniture.getRotation());
+        double rawRotation = furniture.getRotation() == null ? 0 : furniture.getRotation();
+        double rotation = RotationUtils.snapToRightAngle(rawRotation);
+        boolean swapped = UploadDimensionConvention.needsSwap(schemaVersion, furniture.getId(), rawRotation);
+        double width = swapped ? furniture.getDepth() : furniture.getWidth();
+        double depth = swapped ? furniture.getWidth() : furniture.getDepth();
         String label = defaultIfBlank(furniture.getLabel(), fixtureType == null ? furniture.getType() : fixtureType.label());
 
-        return new Furniture(furniture.getId(), type, label, furniture.getWidth(),
-                furniture.getDepth(), furniture.getHeight(),
+        return new Furniture(furniture.getId(), type, label, width, depth, furniture.getHeight(),
                 new Position(furniture.getPosition().getX(), furniture.getPosition().getZ()),
                 rotation, status).withMount(mount, elevation);
     }

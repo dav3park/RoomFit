@@ -140,8 +140,12 @@ RoomPlan iOS App에서 생성한 방 JSON을 백엔드에 저장하고 roomId를
 UUID client isolation을 사용하는 앱은 `X-RoomFit-Client-Id` header를 함께 보내야 하며,
 현재 RoomPlan은 header가 없으면 legacy scope로 업로드됩니다.
 
+가구 width/depth는 회전하지 않은 가구 자체의 크기이며 schemaVersion: 2를 함께 보냅니다.
+schemaVersion이 없으면 구버전 앱으로 보고, 앱 스캔 가구 중 90°/270°인 것만 서버가 변환합니다.
+
 Request
 {
+  "schemaVersion": 2,
   "name": "RoomPlan Scan Room",
   "room": {
     "width": 3.2,

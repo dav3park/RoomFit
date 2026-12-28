@@ -7,6 +7,9 @@ import java.util.List;
 @Schema(description = "RoomPlan iOS App 또는 Mock/Manual 입력에서 생성한 RoomFit JSON 업로드 요청")
 public class RoomUploadRequest {
 
+    @Schema(description = "가구 크기 규약 버전. 2는 회전하지 않은 가구 자체의 width/depth. "
+            + "생략하면 구버전 클라이언트(1)로 처리합니다.", example = "2", allowableValues = {"1", "2"}, nullable = true)
+    private Integer schemaVersion;
     @Schema(description = "업로드 요청에서 전달할 수 있는 방 이름. 생략하면 백엔드가 방 표시 이름을 부여합니다.", example = "RoomPlan Scan Room")
     private String name;
     @Schema(description = "필수 방 크기 정보")
@@ -23,6 +26,10 @@ public class RoomUploadRequest {
 
     protected RoomUploadRequest() {
         // JSON 역직렬화용
+    }
+
+    public Integer getSchemaVersion() {
+        return schemaVersion;
     }
 
     public String getName() {
@@ -137,9 +144,9 @@ public class RoomUploadRequest {
         private String type;
         @Schema(description = "화면 표시 라벨", example = "침대")
         private String label;
-        @Schema(description = "가구 가로 길이(meter)", example = "1.1")
+        @Schema(description = "가구 자체의 가로 길이(meter). rotation을 적용하기 전 크기입니다.", example = "1.1")
         private Double width;
-        @Schema(description = "가구 깊이(meter)", example = "2.0")
+        @Schema(description = "가구 자체의 깊이(meter). rotation을 적용하기 전 크기입니다.", example = "2.0")
         private Double depth;
         @Schema(description = "가구 높이(meter)", example = "0.45")
         private Double height;

@@ -28,9 +28,15 @@ export function addDemoProduct(room: RoomLayout, product: DemoProduct): RoomLayo
   return { ...room, furniture: [...room.furniture, item] };
 }
 
+const DRAFT_KEY = 'roomfit:workspaceDemoDraft';
+
+export function saveDemoDraft(room: RoomLayout) {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(room));
+}
+
 export function readDemoDraft(): RoomLayout | null {
   try {
-    const raw = localStorage.getItem('roomfit:workspaceDemoDraft');
+    const raw = localStorage.getItem(DRAFT_KEY);
     const room = raw ? JSON.parse(raw) as RoomLayout : null;
     return room && Array.isArray(room.furniture) && Array.isArray(room.walls) && DEMO_ROOMS.some(sample => sample.id === room.id) ? room : null;
   } catch { return null; }

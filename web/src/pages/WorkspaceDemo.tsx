@@ -17,6 +17,9 @@ import { PREFERRED_COLOR_TONE_OPTIONS, type PreferredColorToneId } from '../conf
 import {buildDemoValidationReport} from './demoValidation';
 import DemoValidationPanel from './DemoValidationPanel';
 import ConfirmIssuesDialog from './ConfirmIssuesDialog';
+import RecommendationAlternatives from './RecommendationAlternatives';
+import type {RecommendationAlternative} from '../recommendation/alternatives';
+import type {RecommendationWorkerMessage} from '../recommendation/worker';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { addDemoProduct, resizeDemoFurniture, furnitureDimensionRangeMm, readDemoDraft, copyDemoRoom, DEMO_PRODUCTS, DEMO_ROOMS, type DemoProduct } from './workspaceDemoState';
 import minimal from '../assets/styles/minimal.webp';
@@ -67,6 +70,9 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const [keepSizes, setKeepSizes] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [recommendations, setRecommendations] = useState<RecommendationResult | null>(null);
+  const [alternatives, setAlternatives] = useState<RecommendationAlternative[] | null>(null);
+  const [searchingAlternatives, setSearchingAlternatives] = useState(false);
+  const [chosenAlternative, setChosenAlternative] = useState<RecommendationAlternative | null>(null);
   const workerRef = useRef<Worker | null>(null);
   const preparationRef = useRef<AbortController | null>(null);
   const recommendationSource = useRef<'manual' | 'consultation'>('manual');
@@ -178,8 +184,9 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     setNotice('선택한 로컬 샘플을 불러왔습니다. 이전 데모 편집은 초기화되었습니다.');
   }
   function closePanel() { setPanelOpen(false); panelToggle.current?.focus(); }
-  function stopGeneration() { preparationRef.current?.abort(); preparationRef.current = null; setPreparing(false); workerRef.current?.terminate(); workerRef.current = null; setGenerating(false); }
-  function invalidateRecommendations() { stopGeneration(); setRecommendations(null); setCandidate(null); }
+  function stopGeneration() { preparationRef.current?.abort(); preparationRef.current = null; setPreparing(false); workerRef.current?.terminate(); workerRef.current = null; setGenerating(false); setSearchingAlternatives(false); }
+  function clearAlternatives() { setAlternatives(null); setChosenAlternative(null); }
+  function invalidateRecommendations() { stopGeneration(); setRecommendations(null); clearAlternatives(); setCandidate(null); }
   function updateInput(action: () => void) { invalidateRecommendations(); action(); }
   function invalidateConsultationRecommendations() {
     setConsultationReport(null);setConsultationError('');
@@ -190,7 +197,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     runGeneration({purpose,style,palette,mode:'new',keepTypes,keepSizes});
   }
   async function generateConsultation() {
-    if(!consultationDraft.confirmed||busy||preparationRef.current||workerRef.current)return;
+    if(!consultationDraft.confirmed||busy||preparationRef.current||generating)return;
     invalidateRecommendations();recommendationSource.current='consultation';setConsultationReport(null);setConsultationError('');
     const abort=new AbortController(),base=latestRoom.current,clientId=getActiveRequestClientId();
     preparationRef.current=abort;setPreparing(true);
@@ -207,15 +214,19 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     finally {if(preparationRef.current===abort){preparationRef.current=null;setPreparing(false);}}
   }
   function runGeneration(options:RecommendationOptions) {
-    stopGeneration(); cancelPlacement(); setCandidate(null); setRecommendations(null); setSelectedId(null); setGenerating(true);
+    stopGeneration(); cancelPlacement(); setCandidate(null); setRecommendations(null); clearAlternatives(); setSelectedId(null); setGenerating(true);
     setNotice('상품 태그를 비교하고, 문·수납 개폐와 60 cm 이동 통로를 확인하고 있습니다.');
     const original=copyDemoRoom(latestRoom.current);
     try {
       const worker = new Worker(new URL('../recommendation/worker.ts', import.meta.url), {type:'module'});
       workerRef.current = worker;
-      worker.onmessage = (event:MessageEvent<{result?:RecommendationResult;error?:string}>) => {
+      worker.onmessage = (event:MessageEvent<RecommendationWorkerMessage>) => {
         if(workerRef.current !== worker) return;
-        stopGeneration();
+        const {alternative}=event.data;
+        if(alternative) { setAlternatives(found=>[...(found??[]),alternative]); return; }
+        if(event.data.searchingAlternatives) { setGenerating(false); setSearchingAlternatives(true); setAlternatives([]); }
+        else stopGeneration();
+        if(event.data.alternativesDone) return;
         if(event.data.result) {
           const result=event.data.result;
           if(options.constraints){
@@ -225,12 +236,19 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
           }
           setRecommendations(result);
           setCandidate(result.proposals[0]?.room ?? null);
-          setNotice(result.proposals.length ? `추천안 ${result.proposals.length}개를 찾았습니다. 적용 전까지 현재 배치는 유지됩니다.` : '조건을 만족하는 추천안을 찾지 못했습니다. 현재 배치를 유지합니다.');
+          setNotice(result.proposals.length ? `추천안 ${result.proposals.length}개를 찾았습니다. 적용 전까지 현재 배치는 유지됩니다.` : event.data.searchingAlternatives ? result.noFit==='empty' ? '유지할 가구가 없어 새 가구 구성을 찾고 있습니다.' : '가구가 다 들어가는 배치를 찾지 못했습니다. 무엇을 바꾸면 되는지 찾고 있습니다. 현재 배치는 유지됩니다.' : '조건을 만족하는 추천안을 찾지 못했습니다. 현재 배치를 유지합니다.');
         } else setNotice(event.data.error ?? '추천을 생성하지 못했습니다. 현재 배치는 유지됩니다.');
       };
       worker.onerror = () => { if(workerRef.current === worker) {stopGeneration(); setNotice('추천 생성에 실패했습니다. 현재 배치는 유지됩니다. 다시 시도해 주세요.');} };
       worker.postMessage({room:original,options:{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]}});
     } catch {stopGeneration(); setNotice('추천 계산을 시작하지 못했습니다. 현재 배치는 유지됩니다. 다시 시도해 주세요.');}
+  }
+  function chooseAlternative(alternative: RecommendationAlternative) {
+    stopGeneration();
+    setChosenAlternative(alternative);
+    setCandidate(alternative.proposals[0].room);
+    setNotice(`${alternative.title}: 디자인 ${alternative.proposals.length}개를 볼 수 있습니다. 적용 전까지 현재 배치는 유지됩니다.`);
+    recommendationResults.current?.focus();
   }
   async function serviceAction(action: 'choose' | 'next') {
     if (!service || operationRef.current) return;
@@ -364,8 +382,10 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
             {(tool==='ai'||tool==='consultation') && recommendations && <section ref={recommendationResults} tabIndex={-1} className="demo-section" aria-label="추천안 비교">
               <h3>추천안 비교</h3>
               {!!recommendations.proposals.length&&consultationReport&&<details><summary>추천 기준으로 사용한 요청</summary><ul className="demo-issues">{consultationReport.reflected.map((text,index)=><li key={index}>{text}</li>)}</ul></details>}
-              {recommendations.messages.map(message=><p className="demo-help" key={message} role="status">{message}</p>)}
-              {recommendations.proposals.map((proposal,index)=><div key={proposal.id} className="recommendation-proposal">
+              {alternatives&&!chosenAlternative&&<RecommendationAlternatives empty={recommendations.noFit==='empty'} alternatives={alternatives} searching={searchingAlternatives} reasons={recommendations.messages.slice(1)} onChoose={chooseAlternative} onStop={stopGeneration} />}
+              {chosenAlternative&&<div className="recommendation-chosen"><p className="demo-help" role="status"><strong>{chosenAlternative.title}</strong> · 디자인 {chosenAlternative.proposals.length}개</p><button type="button" className="demo-outline" onClick={()=>{setChosenAlternative(null);setCandidate(null);setNotice('현재 편집 배치로 돌아왔습니다. 다른 방법을 고를 수 있습니다.');}}>다른 방법 보기</button></div>}
+              {!alternatives&&recommendations.messages.map(message=><p className="demo-help" key={message} role="status">{message}</p>)}
+              {(chosenAlternative??recommendations).proposals.map((proposal,index)=><div key={proposal.id} className="recommendation-proposal">
                 <button className="recommendation-preview" aria-pressed={candidate===proposal.room} onClick={()=>setCandidate(proposal.room)}>
                   <RecommendationThumbnail room={proposal.room} /><RecommendationColourSwatches schemeId={proposal.room.appliedColorSchemeId} /><strong>{index+1}. {proposal.title}</strong>
                   {proposal.features.map(feature=><span key={feature}>{feature}</span>)}<span>사용 위치까지 통로 연결 확인</span>

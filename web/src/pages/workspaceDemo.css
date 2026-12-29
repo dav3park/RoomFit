@@ -310,3 +310,13 @@
   .demo-confirm-dialog { max-width: none; border-radius: 20px 20px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
   .demo-confirm-actions button { flex: 1; padding: 0 12px; }
 }
+
+.recommendation-alternatives h4 { margin: 0 0 6px; font-size: 14px; font-weight: 700; line-height: 1.5; }
+.recommendation-alternatives > ul { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.recommendation-alternatives > ul > li { display: grid; gap: 10px; border: 1px solid #e5e5e5; border-radius: 12px; padding: 14px; background: white; }
+.recommendation-alternatives li strong { font-size: 13px; line-height: 1.5; }
+.recommendation-alternatives li p { color: #555555; font-size: 12px; line-height: 1.6; }
+.recommendation-alternatives li > button { justify-self: start; border-color: #111111; border-radius: 999px; padding: 8px 16px; }
+.recommendation-alternatives-search { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.recommendation-chosen { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.recommendation-chosen .demo-outline { flex: none; }

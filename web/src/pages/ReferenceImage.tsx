@@ -10,11 +10,11 @@ import {
   ONBOARDING_VALIDATION_EVENT,
 } from "../config/onboardingSelection";
 
-import minimal from "../assets/styles/minimal.png";
-import natural from "../assets/styles/natural.png";
-import modern from "../assets/styles/modern.png";
-import classic from "../assets/styles/classic.png";
-import midcentury from "../assets/styles/midcentury.png";
+import minimal from "../assets/styles/minimal.webp";
+import natural from "../assets/styles/natural.webp";
+import modern from "../assets/styles/modern.webp";
+import classic from "../assets/styles/classic.webp";
+import midcentury from "../assets/styles/midcentury.webp";
 
 
 

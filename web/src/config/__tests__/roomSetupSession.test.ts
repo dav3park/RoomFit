@@ -9,7 +9,6 @@ import {
   beginNewRoomSetup,
   bindRoomToSetupSession,
   completeRoomSetupSession,
-  getSelectedRoomIdForSetup,
   initializeRoomSetupSession,
   prepareSelectedRoomForManagement,
   readRoomSetupSession,
@@ -255,21 +254,6 @@ describe("room setup session", () => {
     expect(local.getItem("roomfit:backendRoomId")).toBeNull();
     expect(local.getItem("roomfit:selectedRoomId")).toBe("sample-room");
     expect(JSON.parse(local.getItem("roomfit:selectedRoomLayout") ?? "null")).toEqual(template);
-  });
-
-  it("reuses the created Room ID after success instead of posting the same setup again", async () => {
-    const template = createRoomLayout("sample-room", "SAMPLE");
-    const local = selectedTemplateStorage(template);
-    const browser = createMemoryStorage();
-    beginNewRoomSetup(local, browser, "single-post");
-    selectTemplate(local, template);
-    const createRoomApi = vi.fn().mockResolvedValue(51);
-
-    await prepareSelectedRoomForManagement(local, browser, createRoomApi);
-    await prepareSelectedRoomForManagement(local, browser, createRoomApi);
-
-    expect(createRoomApi).toHaveBeenCalledTimes(1);
-    expect(getSelectedRoomIdForSetup(local, browser)).toBe("api-room-51");
   });
 
   it("ends the setup boundary after confirmation without deleting Room data", () => {

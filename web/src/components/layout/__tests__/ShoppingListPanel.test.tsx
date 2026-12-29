@@ -31,7 +31,7 @@ describe("dynamic shopping list", () => {
     const entries = buildShoppingListEntries([
       furniture("scanned-bed", null, "existing", "bed"),
       // Dragging or rotating any piece rewrites its status to "user_modified"
-      // (ManageFurniture's markUserModified), so an already-owned item must stay
+      // so an already-owned item must stay
       // out on the strength of its missing catalog productId alone.
       furniture("scanned-wardrobe-moved", null, "user_modified", "cabinet"),
       furniture("recommended-desk", "desk-compact-01"),

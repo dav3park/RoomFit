@@ -143,8 +143,9 @@
 ## 1단계. UI 설계와 예전 화면 정리
 
 ### PR 1-1. 예전 흐름 제거
-- [ ] `/preference`, `/reference-image`, `/recommendation`, `/editor`에서 남길 기능을 정하고 작업실로 이전
-- [ ] 위 라우트와 `EditorPlaceholder`, `ManageFurniture`, 관련 세션 코드 제거. 기존 주소는 `/workspace`로 연결
+- [x] `/preference`, `/reference-image`, `/recommendation`, `/editor`에서 남길 기능을 정하고 작업실로 이전. 스타일·색상·가구 선택과 추천·편집은 작업실에 이미 있어 옮길 것이 없었다. 자연어 피드백은 팀 결정대로 뺐다.
+- [x] 위 라우트와 `EditorPlaceholder`, `ManageFurniture`, 관련 세션 코드 제거. 기존 주소는 `/workspace`로 연결
+- [ ] 예전 편집 화면에서 확정하지 않은 배치를 여는 코드(`layoutEditingWorkflow.ts`)와 웹이 더 이상 부르지 않는 백엔드 추천·피드백 API 제거. 배포 후 충분히 지난 뒤 진행
 - [ ] `WorkspaceDemo`를 데모와 실제 작업실로 분리하고 이름 정리
 - [ ] 카탈로그 생성 스크립트의 기본 경로 `../RoomFit-Backend`를 `../backend`로 수정
 
@@ -162,7 +163,7 @@
 
 **완료 조건**
 - [ ] 다섯 화면을 PC와 폰 크기에서 처음부터 끝까지 눌러볼 수 있는 시안에 합의했다.
-- [ ] 사용하지 않는 화면과 코드가 제거됐다.
+- [x] 사용하지 않는 화면과 코드가 제거됐다. (웹)
 
 ---
 

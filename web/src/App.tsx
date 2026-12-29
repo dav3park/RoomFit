@@ -5,20 +5,19 @@ import Navbar from "./components/ui/Navbar";
 const Home = lazy(() => import("./pages/Home").then((module) => ({ default: module.Home })));
 const Rooms = lazy(() => import("./pages/Rooms"));
 const Workspace = lazy(() => import("./pages/Workspace"));
-const EditorPlaceholder = lazy(() => import("./pages/EditorPlaceholder"));
-const Preference = lazy(() => import("./pages/Preference"));
-const ReferenceImage = lazy(() => import("./pages/ReferenceImage"));
-const Recommendation = lazy(() => import("./pages/Recommendation"));
 const LayoutConfirm = lazy(() => import("./pages/LayoutConfirm"));
 
 const WorkspaceDemo = lazy(() => import("./pages/WorkspaceDemo"));
+
+/** Pages that became part of the workspace. Old links and bookmarks still open it. */
+const movedToWorkspace = ["/manage-furniture", "/preference", "/reference-image", "/recommendation", "/editor"];
 
 export default function App() {
   return <BrowserRouter><AppRoutes /></BrowserRouter>;
 }
 
 function AppRoutes() {
-  const isDemo = ["/workspace-demo", "/manage-furniture", "/workspace"].includes(useLocation().pathname.replace(/\/+$/, ""));
+  const isDemo = ["/workspace-demo", "/workspace", ...movedToWorkspace].includes(useLocation().pathname.replace(/\/+$/, ""));
   return (
     <>
       {!isDemo && <Navbar />}
@@ -29,13 +28,9 @@ function AppRoutes() {
             <Route path="/workspace-demo" element={<WorkspaceDemo />} />
             <Route path="/" element={<Home />} />
             <Route path="/rooms" element={<Rooms />} />
-            <Route path="/manage-furniture" element={<Navigate to="/workspace" replace />} />
             <Route path="/workspace" element={<Workspace />} />
-            <Route path="/preference" element={<Preference />} />
-            <Route path="/reference-image" element={<ReferenceImage />} />
-            <Route path="/recommendation" element={<Recommendation />} />
-            <Route path="/editor" element={<EditorPlaceholder />} />
             <Route path="/layout-confirm" element={<LayoutConfirm />} />
+            {movedToWorkspace.map((path) => <Route key={path} path={path} element={<Navigate to="/workspace" replace />} />)}
           </Routes>
         </Suspense>
       </div>

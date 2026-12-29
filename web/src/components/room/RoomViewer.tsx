@@ -83,7 +83,7 @@ export function RoomViewer({
         dpr={[1, 2]}
         // preserveDrawingBuffer keeps the last-rendered frame in the canvas's
         // backbuffer instead of it being cleared right after compositing —
-        // without it, canvas.toDataURL() (see ManageFurniture.tsx's room
+        // without it, canvas.toDataURL() (see LayoutConfirm.tsx's
         // thumbnail capture) can grab a blank/black frame depending on
         // exactly when the browser decides to swap buffers relative to the
         // capture call.
@@ -129,7 +129,6 @@ export function RoomViewer({
                 selectOnClick={selectOnClick}
                 directDrag={directDrag}
                 item={item}
-                room={room}
                 isSelected={selectedFurnitureId === item.id}
                 canTransform={showEditingHelpers && !anchored}
                 showSelectionIndicator={showEditingHelpers && !anchored}

@@ -1,4 +1,4 @@
-import { normalizeBackendRoomId } from "../api/agentContextRequest";
+import { normalizeBackendRoomId } from "./backendRoomId";
 import { CUSTOM_ROOM_BACKEND_FINGERPRINT_KEY } from "../api/customRoomBackend";
 import { uploadRoomLayout } from "../api/rooms";
 import type { RoomLayout } from "../types";
@@ -186,15 +186,6 @@ export function completeRoomSetupSession(
 ): void {
   browserSession.removeItem(ROOM_SETUP_SESSION_KEY);
   browserSession.removeItem(RECOMMENDATION_RESULT_KEY);
-}
-
-export function getSelectedRoomIdForSetup(
-  storage: Pick<SetupStorage, "getItem"> = localStorage,
-  browserSession: SetupStorage = sessionStorage,
-): string {
-  const session = readRoomSetupSession(browserSession);
-  const selectedRoomId = storage.getItem("roomfit:selectedRoomId");
-  return session?.roomLayoutId && selectedRoomId === session.roomLayoutId ? selectedRoomId : "";
 }
 
 export function restoreRoomPreferencesForSetup(

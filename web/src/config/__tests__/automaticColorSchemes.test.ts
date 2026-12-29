@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { AUTOMATIC_COLOR_SCHEMES, automaticFurniturePalette, getAutomaticColorScheme, rankAutomaticColorSchemes } from '../automaticColorSchemes';
 import { getFurnitureThemePalette, getThemeTarget, THEME_PALETTES } from '../furnitureBehaviorPolicy';
 import { getLayoutAppliedColorScheme, withAppliedColorScheme, withAppliedPreferredColorTone } from '../appliedColorTone';
-import { toPreferredColorToneApiValue } from '../preferredColorTone';
 import { createProductionFurnitureCatalog } from '../../components/furniture/variants/productionFurnitureCatalog';
 import { resolveMaterialPreset } from '../../components/furniture/variants/materialResolver';
 import fixture from '../../recommendation/layoutRegression.fixture.json';
@@ -50,7 +49,6 @@ describe('automatic furniture colour schemes',()=>{
     expect(getLayoutAppliedColorScheme(JSON.parse(JSON.stringify(automatic)))).toBe('sage-cream');
     expect(room).toEqual(original);expect(getLayoutAppliedColorScheme(withAppliedPreferredColorTone(automatic,'blue'))).toBeNull();
     expect(getAutomaticColorScheme('__proto__')).toBeNull();expect(getFurnitureThemePalette('invalid')).toBeUndefined();
-    expect(toPreferredColorToneApiValue('auto')).toBeNull();expect(toPreferredColorToneApiValue('sage-cream')).toBeNull();
   });
 });
 

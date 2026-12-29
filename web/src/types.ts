@@ -170,32 +170,3 @@ export interface RoomLayout {
   windows: Opening[];
   furniture: Furniture[];
 }
-
-export interface UserPreference {
-  purpose: "study" | "rest" | "balanced";
-  style: "minimal-white" | "warm-natural" | "compact-modern";
-  requiredItems: FurnitureCategory[];
-  inspirationImageIds: string[];
-}
-
-export interface InspirationImage {
-  id: string;
-  title: string;
-  tags: string[];
-  palette: string;
-}
-
-export type ValidationSeverity = "pass" | "warning";
-
-export interface ValidationResult {
-  id: string;
-  label: string;
-  severity: ValidationSeverity;
-  message: string;
-}
-
-export interface AgentContext {
-  room: RoomLayout;
-  preference: UserPreference;
-  selectedInspirations: InspirationImage[];
-}

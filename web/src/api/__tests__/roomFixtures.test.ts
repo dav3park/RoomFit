@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyBackendFurnitureToLayout, toRoomFurnitureReplaceRequest, type BackendFurnitureApiItem } from "../rooms";
+import { applyBackendFurnitureToLayout, toRoomUploadRequest, type BackendFurnitureApiItem } from "../rooms";
 import { resolveFurnitureInstallations } from "../../geometry/furnitureInstallation";
 import { computeLocalValidationIssues } from "../../geometry/liveValidation";
 import { isImmovableFixture } from "../../config/fixtureType";
@@ -59,8 +59,8 @@ describe("RoomPlan fixtures", () => {
     expect(collisions).toEqual([]);
   });
 
-  it("round-trips fixture type and wall mount through the furniture save request", () => {
-    const request = toRoomFurnitureReplaceRequest(kitchen());
+  it("round-trips fixture type and wall mount through the room upload request", () => {
+    const request = toRoomUploadRequest(kitchen());
     expect(request.furniture[0]).toMatchObject({ type: "sink" });
     expect(request.furniture[0]).not.toHaveProperty("mount");
     expect(request.furniture[1]).toMatchObject({ type: "upper_cabinet", mount: "WALL", elevation: 1.45 });

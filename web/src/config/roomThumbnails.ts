@@ -2,8 +2,8 @@
 // same way as confirmedLayouts.ts (there's no backend endpoint to upload a
 // web-captured screenshot back onto a room; see api/rooms.ts's
 // thumbnailBase64, which only ever comes from the iOS app's own scan-time
-// snapshot). Captured from /manage-furniture's 3D view (see
-// ManageFurniture.tsx) since that actually shows the room's real furniture
+// snapshot). Captured from the 3D view when a layout is confirmed (see
+// LayoutConfirm.tsx), since that shows the room's real furniture
 // with color/materials, unlike the iOS snapshot which is a flat, textureless
 // RoomPlan mesh capture.
 import { getActiveRequestClientId } from "./clientScope";

@@ -50,7 +50,7 @@ export default function DemoSceneTools({room, pending, selectedId, all, toolbar,
     }}>{toolbar}</Html>}
     {doors.map(zone => <DoorZone key={zone.id} points={zone.corners} blocked={highlights.doors.has(zone.id)} />)}
     {shown.map(item => <FurnitureClearance key={item.id} item={item} states={highlights.zoneStatus.get(item.id)} />)}
-    {pending && <><FurnitureMesh item={pending} room={room} isSelected canTransform showSelectionIndicator directDrag onSelect={() => {}} onMove={(_id, point) => onPoint(moveFurnitureInsideRoom(room, pending, point).position)} bodySeverity={demoPlacementReason(room, pending) ? 'ERROR' : null} /><FurnitureClearance item={pending} states={highlights.zoneStatus.get(pending.id)} /></>}
+    {pending && <><FurnitureMesh item={pending} isSelected canTransform showSelectionIndicator directDrag onSelect={() => {}} onMove={(_id, point) => onPoint(moveFurnitureInsideRoom(room, pending, point).position)} bodySeverity={demoPlacementReason(room, pending) ? 'ERROR' : null} /><FurnitureClearance item={pending} states={highlights.zoneStatus.get(pending.id)} /></>}
     {highlightedRoom.furniture.filter(item => item.status !== 'deleted' && (all || item.id === selectedId || item.id === pending?.id || highlights.status.get(item.id) !== 'clear')).map(item => {
       const footprint=resolveFurnitureLocalFootprint(item);
       return <group key={`collision-${item.id}`} position={[item.position.x,0,item.position.z]} rotation={[0,item.rotationY,0]}><FootprintDecal minX={footprint.minX-.06} maxX={footprint.maxX+.06} minZ={footprint.minZ-.06} maxZ={footprint.maxZ+.06} y={.03} color={DEMO_SPACE_COLORS[highlights.status.get(item.id) ?? 'clear']} opacity={.5} /></group>;

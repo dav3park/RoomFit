@@ -8,16 +8,6 @@ export type PreferredColorToneId =
   | "pink"
   | "black";
 
-export type PreferredColorToneApiValue =
-  | "WHITE_IVORY"
-  | "BEIGE_SAND"
-  | "GRAY"
-  | "BROWN_WOOD"
-  | "GREEN_OLIVE"
-  | "BLUE_NAVY"
-  | "PINK_CORAL"
-  | "BLACK_DARK";
-
 export interface PreferredColorToneOption {
   id: PreferredColorToneId;
   label: string;
@@ -35,20 +25,6 @@ export const PREFERRED_COLOR_TONE_OPTIONS = [
   { id: "black", label: "블랙 / 다크", colors: ["#0a0a0a", "#2b2b2b"] },
 ] as const satisfies readonly PreferredColorToneOption[];
 
-export const PREFERRED_COLOR_TONE_API_VALUES: Record<
-  PreferredColorToneId,
-  PreferredColorToneApiValue
-> = {
-  ivory: "WHITE_IVORY",
-  beige: "BEIGE_SAND",
-  gray: "GRAY",
-  brown: "BROWN_WOOD",
-  green: "GREEN_OLIVE",
-  blue: "BLUE_NAVY",
-  pink: "PINK_CORAL",
-  black: "BLACK_DARK",
-};
-
 const preferredColorToneIds = new Set<string>(
   PREFERRED_COLOR_TONE_OPTIONS.map(({ id }) => id),
 );
@@ -59,11 +35,6 @@ export function isPreferredColorToneId(value: unknown): value is PreferredColorT
 
 export function normalizePreferredColorToneId(value: unknown): PreferredColorToneId | null {
   return isPreferredColorToneId(value) ? value : null;
-}
-
-export function toPreferredColorToneApiValue(value: unknown): PreferredColorToneApiValue | null {
-  const normalized = normalizePreferredColorToneId(value);
-  return normalized ? PREFERRED_COLOR_TONE_API_VALUES[normalized] : null;
 }
 
 export function readPreferredColorTone(

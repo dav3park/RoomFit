@@ -1,16 +1,12 @@
-import { TransformControls } from "@react-three/drei";
 import { useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import FurnitureRenderer from "../furniture/FurnitureRenderer";
-import type { Furniture, RoomLayout, Vector2D } from "../../types";
+import type { Furniture, Vector2D } from "../../types";
 import type { FurnitureColorThemeId } from "../../config/furnitureBehaviorPolicy";
 import type { Vector3Tuple } from "../furniture/variants/types";
 import { resolveFurnitureCollisionMode } from "../../config/furnitureBehaviorPolicy";
-import {
-  clampFurniturePositionToRoom,
-  resolveFurnitureLocalFootprint,
-} from "./furnitureBoundary";
+import { resolveFurnitureLocalFootprint } from "./furnitureBoundary";
 import { localClearanceRects } from "../../geometry/clearance";
 import { FootprintDecal } from "./FootprintDecal";
 import { DRAG_THRESHOLD_PX, grabAreaSize, startsFurnitureDrag, usesTouch } from "../../config/touchInput";
@@ -23,7 +19,6 @@ interface FurnitureMeshProps {
   directDrag?: boolean;
   selectOnClick?: boolean;
   item: Furniture;
-  room: Pick<RoomLayout, "width" | "depth" | "walls">;
   isSelected: boolean;
   canTransform: boolean;
   showSelectionIndicator: boolean;
@@ -45,7 +40,6 @@ export function FurnitureMesh({
   item,
   selectOnClick = false,
   directDrag = false,
-  room,
   isSelected,
   canTransform,
   showSelectionIndicator,
@@ -117,24 +111,6 @@ export function FurnitureMesh({
       if (point) startDrag(event, point);
     }
     if (!selectOnClick) onSelect(item.id);
-  };
-
-  const commitPosition = () => {
-    if (!groupRef.current) {
-      return;
-    }
-
-    const position = clampFurniturePositionToRoom(room, item.dimensions, {
-      x: groupRef.current.position.x,
-      z: groupRef.current.position.z,
-    }, -item.rotationY, resolveFurnitureLocalFootprint(item));
-    if (!position) {
-      groupRef.current.position.set(item.position.x, heightOffset, item.position.z);
-      return;
-    }
-    groupRef.current.position.x = position.x;
-    groupRef.current.position.z = position.z;
-    onMove(item.id, position);
   };
 
   // Rendered as children of this already-rotated group, in the item's own
@@ -209,40 +185,6 @@ export function FurnitureMesh({
       ))}
     </group>
   );
-
-  if (isSelected && canTransform && !directDrag) {
-    // `meshGroup` is rendered as a *sibling*, not nested inside
-    // <TransformControls>, and `object={groupRef}` points it straight at our
-    // own group. Nesting it as `children` used to cause two compounding bugs:
-    // drei's TransformControls attaches to a wrapper <group> *it* creates
-    // around `children` when no `object` is given, not to `meshGroup` itself,
-    // so dragging moved that invisible wrapper while commitPosition() kept
-    // reading groupRef's (unmoved) position. And even after passing `object`,
-    // its attach effect still lists `children` in its dependency array — a
-    // new `meshGroup` element (a fresh reference every render, since it
-    // embeds the constantly-changing `item.position`) made that effect
-    // detach+reattach the gizmo on every single drag tick, resetting its
-    // internal drag state each time and cancelling out any net movement.
-    // With no children passed here, that dependency never changes and the
-    // gizmo attaches exactly once.
-    return (
-      <>
-        {meshGroup}
-        <TransformControls
-          object={groupRef}
-          mode="translate"
-          showY={false}
-          translationSnap={0.05}
-          onMouseDown={() => onMoveStart?.(item.id)}
-          onMouseUp={() => {
-            commitPosition();
-            onMoveEnd?.(item.id);
-          }}
-          onObjectChange={commitPosition}
-        />
-      </>
-    );
-  }
 
   return meshGroup;
 }

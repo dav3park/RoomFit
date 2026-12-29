@@ -122,13 +122,13 @@ export default function LayoutConfirm() {
             setJustConfirmed(true);
           }
         } else {
-          setLoadError("현재 사용자 범위에서 확정된 배치를 찾지 못했습니다. Editor에서 다시 확인해 주세요.");
+          setLoadError("현재 사용자 범위에서 확정된 배치를 찾지 못했습니다. 작업실에서 다시 확인해 주세요.");
         }
       })
       .catch(() => {
         if (!cancelled
           && isCurrentConfirmScope(fallbackRoom.id, backendRoomId, requestClientId)) {
-          setLoadError("편집 중인 배치를 불러오지 못했습니다. Editor에서 다시 저장해 주세요.");
+          setLoadError("편집 중인 배치를 불러오지 못했습니다. 작업실에서 다시 저장해 주세요.");
         }
       });
     return () => {
@@ -212,14 +212,7 @@ export default function LayoutConfirm() {
         createAppliedRoomPreferences(readCurrentPreferences(), preferredColorTone),
       );
 
-    // /manage-furniture also captures a thumbnail (its "벽 투명하게" toggle),
-    // but that happens early in the flow, before /preference's style pick or
-    // /editor's "AI 추천 생성" — so it can only ever be the room's raw,
-    // pre-scenario furniture, and never updates again after that. This
-    // capture (of the actual final, styled result being confirmed right
-    // now) overwrites that with the real final look, so /rooms' thumbnail
-    // reflects whichever scenario actually ended up confirmed instead of
-    // staying frozen at that one early snapshot.
+      // The card on /rooms shows the layout that was actually confirmed.
       const container = roomViewerContainerRef.current;
       const dataUrl = container && captureCanvasThumbnail(container);
 
@@ -263,7 +256,7 @@ export default function LayoutConfirm() {
           }`}
         >
           <section className="min-w-0">
-            <PageStepHeader step={8} title="최종 배치 확정" className="mb-8" />
+            <PageStepHeader step={3} title="최종 배치 확정" className="mb-8" />
 
             <div>
               <h1 className="text-4xl font-extrabold leading-tight tracking-normal">

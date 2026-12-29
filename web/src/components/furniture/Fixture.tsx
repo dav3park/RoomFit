@@ -9,6 +9,8 @@ const BODY = "#e4e6e8";
 const COUNTER = "#bfc3c7";
 const DARK = "#3a3d40";
 const METAL = "#a7adb3";
+/** 조리대 상판 두께 */
+const WORKTOP_THICKNESS = 0.025;
 
 function safeRadius(dims: number[], desired: number): number {
   return Math.min(desired, Math.min(...dims) * 0.35);
@@ -17,24 +19,52 @@ function safeRadius(dims: number[], desired: number): number {
 export default function Fixture({ item }: FurnitureRenderProps) {
   const { width, height, depth } = item.dimensions;
   const type = normalizeFixtureType(item.sourceType) ?? "sink";
-  const body: [number, number, number] = [width, height, depth];
   const front = depth / 2 + 0.004;
 
-  const shell = (color = BODY) => (
-    <RoundedBox args={body} radius={safeRadius(body, 0.02)} smoothness={3} castShadow receiveShadow>
-      <Material type="white" color={color} roughness={0.55} />
-    </RoundedBox>
+  const shell = (color = BODY, shellHeight = height) => {
+    const size: [number, number, number] = [width, shellHeight, depth];
+    return (
+      <RoundedBox args={size} radius={safeRadius(size, 0.02)} smoothness={3} castShadow receiveShadow>
+        <Material type="white" color={color} roughness={0.55} />
+      </RoundedBox>
+    );
+  };
+
+  // 스캔한 높이는 조리대 윗면까지 잰 값이다. 상판을 그 위에 얹으면 거기 박힌 싱크대·가스레인지가 묻힌다.
+  const worktop = Math.min(WORKTOP_THICKNESS, height / 2);
+  const withWorktop = (color: string | undefined, overhang: number) => (
+    <>
+      <group position={[0, -worktop / 2, 0]}>{shell(color, height - worktop)}</group>
+      <mesh position={[0, height / 2 - worktop / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width + overhang, worktop, depth + overhang]} />
+        <Material type="white" color={COUNTER} roughness={0.35} />
+      </mesh>
+    </>
   );
 
-  // 조리대에 박힌 싱크대·가스레인지(mount=WALL로 떠 있음)는 아래 하부장이 몸체라 윗면만 그린다.
-  if (item.mount === "WALL" && (type === "sink" || type === "stove")) {
+  // 조리대에 박힌 싱크대(mount=WALL로 떠 있음)는 아래 하부장이 몸체라 윗면만 그린다.
+  if (item.mount === "WALL" && type === "sink") {
     return (
-      <mesh position={[0, height / 2 - 0.004, 0]}>
+      <mesh position={[0, height / 2, 0]}>
         <boxGeometry args={[width, 0.008, depth]} />
-        {type === "sink"
-          ? <Material type="metal" color={METAL} roughness={0.25} metalness={0.8} />
-          : <Material type="glass" color={DARK} roughness={0.2} />}
+        <Material type="metal" color={METAL} roughness={0.25} metalness={0.8} />
       </mesh>
+    );
+  }
+  // 가스레인지는 조리대에 박혀 있기도 하고 얹혀 있기도 하다. 얹힌 만큼 몸체가 보여야 떠 보이지 않는다.
+  if (item.mount === "WALL" && type === "stove") {
+    return (
+      <group>
+        {/* 윗면보다 조금 작아야 스캔 오차로 하부장 옆이나 뒤로 비어져 나오지 않는다. */}
+        <mesh castShadow>
+          <boxGeometry args={[width - 0.02, height, depth - 0.02]} />
+          <Material type="metal" color={METAL} roughness={0.35} metalness={0.6} />
+        </mesh>
+        <mesh position={[0, height / 2 + 0.004, 0]}>
+          <boxGeometry args={[width, 0.008, depth]} />
+          <Material type="glass" color={DARK} roughness={0.2} />
+        </mesh>
+      </group>
     );
   }
 
@@ -42,13 +72,9 @@ export default function Fixture({ item }: FurnitureRenderProps) {
     case "sink":
       return (
         <group>
-          {shell()}
-          <mesh position={[0, height / 2 + 0.012, 0]} castShadow>
-            <boxGeometry args={[width, 0.025, depth]} />
-            <Material type="white" color={COUNTER} roughness={0.35} />
-          </mesh>
+          {withWorktop(BODY, 0)}
           {/* 개수대 */}
-          <mesh position={[0, height / 2 + 0.026, 0]}>
+          <mesh position={[0, height / 2 + 0.001, 0]}>
             <boxGeometry args={[Math.min(width * 0.45, 0.6), 0.004, depth * 0.6]} />
             <Material type="metal" color={METAL} roughness={0.25} metalness={0.8} />
           </mesh>
@@ -105,16 +131,7 @@ export default function Fixture({ item }: FurnitureRenderProps) {
         </group>
       );
     case "base_cabinet":
-      return (
-        <group>
-          {shell("#ece8e1")}
-          {/* 조리대 상판 */}
-          <mesh position={[0, height / 2 + 0.012, 0]} castShadow>
-            <boxGeometry args={[width + 0.02, 0.025, depth + 0.02]} />
-            <Material type="white" color={COUNTER} roughness={0.35} />
-          </mesh>
-        </group>
-      );
+      return <group>{withWorktop("#ece8e1", 0.02)}</group>;
     case "upper_cabinet":
       return (
         <group>

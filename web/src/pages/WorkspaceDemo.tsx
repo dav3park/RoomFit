@@ -21,6 +21,7 @@ import ConfirmIssuesDialog from './ConfirmIssuesDialog';
 import RecommendationAlternatives from './RecommendationAlternatives';
 import type {RecommendationAlternative} from '../recommendation/alternatives';
 import type {RecommendationWorkerMessage} from '../recommendation/worker';
+import {recentProductIds,rememberShown,type ShownRecommendations} from '../recommendation/recentProducts';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { addDemoProduct, resizeDemoFurniture, furnitureDimensionRangeMm, readDemoDraft, copyDemoRoom, DEMO_PRODUCTS, DEMO_ROOMS, type DemoProduct } from './workspaceDemoState';
 import minimal from '../assets/styles/minimal.webp';
@@ -90,6 +91,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const [searchingAlternatives, setSearchingAlternatives] = useState(false);
   const [chosenAlternative, setChosenAlternative] = useState<RecommendationAlternative | null>(null);
   const workerRef = useRef<Worker | null>(null);
+  const shownRecommendations = useRef<ShownRecommendations | null>(null);
   const preparationRef = useRef<AbortController | null>(null);
   const recommendationSource = useRef<'manual' | 'consultation'>('manual');
   const [preparing, setPreparing] = useState(false);
@@ -284,14 +286,18 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
             result.proposals=audited.filter(proposal=>proposal.consultationAudit.valid);
             result.messages=[...result.messages,...new Set(audited.filter(proposal=>!proposal.consultationAudit.valid).flatMap(proposal=>proposal.consultationAudit.issues))];
           }
+          if(result.proposals.length) shownRecommendations.current=rememberShown(original,options,result.proposals);
           setRecommendations(result);
           setCandidate(result.proposals[0]?.room ?? null);
           setNotice(result.proposals.length ? `추천안 ${result.proposals.length}개를 찾았습니다. 적용 전까지 현재 배치는 유지됩니다.` : event.data.searchingAlternatives ? result.noFit==='empty' ? '유지할 가구가 없어 새 가구 구성을 찾고 있습니다.' : '가구가 다 들어가는 배치를 찾지 못했습니다. 무엇을 바꾸면 되는지 찾고 있습니다. 현재 배치는 유지됩니다.' : '조건을 만족하는 추천안을 찾지 못했습니다. 현재 배치를 유지합니다.');
         } else setNotice(event.data.error ?? '추천을 생성하지 못했습니다. 현재 배치는 유지됩니다.');
       };
       worker.onerror = () => { if(workerRef.current === worker) {stopGeneration(); setNotice('추천 생성에 실패했습니다. 현재 배치는 유지됩니다. 다시 시도해 주세요.');} };
-      worker.postMessage({room:original,options:{...options,seed:crypto.getRandomValues(new Uint32Array(1))[0]}});
+      worker.postMessage({room:original,options:{...options,recentProductIds:recentProductIds(shownRecommendations.current,original,options),seed:crypto.getRandomValues(new Uint32Array(1))[0]}});
     } catch {stopGeneration(); setNotice('추천 계산을 시작하지 못했습니다. 현재 배치는 유지됩니다. 다시 시도해 주세요.');}
+  }
+  function showOthers() {
+    if(shownRecommendations.current) runGeneration(shownRecommendations.current.options);
   }
   function chooseAlternative(alternative: RecommendationAlternative) {
     stopGeneration();
@@ -446,6 +452,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
                 </details>}
                 {!!proposal.validation.warnings.length && <details><summary>주의사항 {proposal.validation.warnings.length}개</summary><ul className="demo-issues">{proposal.validation.warnings.map(warning=><li key={warning}>{warning}</li>)}</ul></details>}
               </div>)}
+              {!alternatives&&!!recommendations.proposals.length&&<div className="recommendation-actions"><button type="button" className="demo-outline" disabled={generating||busy} onClick={showOthers}>다른 추천 보기</button></div>}
               {candidate && <><p className="demo-help">미리보기 중입니다. 적용하면 현재 배치가 자동 저장됩니다.</p><div className="recommendation-actions"><Button className="w-full" onClick={()=>{
                 if(consultationReport?.options){
                   const audit=auditConsultationProposal(candidate,consultationReport.options,latestRoom.current);

@@ -31,6 +31,8 @@ export interface RecommendationOptions {
   keepTypes: boolean;
   keepSizes: boolean;
   seed?: number;
+  /** Products the user has just been shown. Others are preferred, and a style with few products borrows from its neighbours. */
+  recentProductIds?: readonly string[];
   constraints?: { counts: Record<string, number>; excludedTypes: string[]; keepIds: string[]; strictStyle: boolean };
 }
 export interface RecommendationProposal {
@@ -52,6 +54,16 @@ type Product = (typeof catalog.products)[number];
 interface Slot { id: string; type: string; original?: Furniture; required: boolean }
 interface PartialLayout { items: PreparedFurniture[]; score: number; tagScore: number; warnings: string[] }
 const lifestyle = {'휴식':'REST','업무 / 공부':'WORK_STUDY','취미 / 여가':'HOBBY_LEISURE','수납':'STORAGE'} as const;
+/** Styles whose products suit each other, closest first. The catalog mostly tags classic with natural and midcentury with modern. */
+const similarStyles:Record<RecommendationStyle,readonly RecommendationStyle[]>={
+  classic:['natural','midcentury'],midcentury:['modern','natural'],natural:['minimal','classic'],minimal:['natural','modern'],modern:['minimal','midcentury'],
+};
+const SIMILAR_STYLE_NOTE='선택한 스타일과 비슷한';
+const styleNames:Record<RecommendationStyle,string>={minimal:'미니멀',natural:'내추럴',modern:'모던',classic:'클래식',midcentury:'미드센추리'};
+// Tuned together: enough to replace most of what was just shown, while an unseen product of the chosen style still wins
+// over one from a similar style.
+const RECENT_PENALTY=2;
+const similarScore=(product:Product,style:RecommendationStyle)=>product.styleTags.includes(similarStyles[style][0])?1:.5;
 const strategies = [
   {title:'이동 공간 중심',tag:3},
   {title:'생활 영역 분리',tag:4},
@@ -85,21 +97,28 @@ function candidates(slot:Slot,options:RecommendationOptions,attempt:number,rando
     && (!options.keepSizes||!slot.original||sameSize(product,slot.original))
     && !(product.variantId==='bed-loft-desk'&&options.constraints?.excludedTypes.includes('desk')));
   const matchingStyle=products.filter(product=>product.styleTags.includes(options.style));
+  const recent=new Set(options.recentProductIds);
+  const similar=(product:Product)=>!product.styleTags.includes(options.style)?similarStyles[options.style].find(style=>product.styleTags.includes(style)):undefined;
+  if(recent.size&&!options.constraints?.strictStyle&&matchingStyle.length&&matchingStyle.every(product=>recent.has(product.productId)))
+    matchingStyle.push(...products.filter(similar));
+  // Without products to avoid this is the plain tag score, so a first recommendation keeps to the chosen style.
+  const rate=(product:Product)=>tagScore(product,options)-(recent.has(product.productId)?RECENT_PENALTY:0)
+    +(recent.size&&similar(product)?similarScore(product,options.style):0);
   const eligible=options.constraints?.strictStyle?matchingStyle:compact?products:matchingStyle.length?matchingStyle:products;
   // Sample before truncation so catalog growth does not strand lower-ranked products.
   // Retain compact fallbacks from the same style pool for constrained rooms.
   // Crowded rooms: try the chosen style first, then whatever is smallest.
   const smallest=(pool:readonly Product[],count:number)=>pool.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth).slice(0,count);
-  const selected=tight?(attempt%2?smallest(eligible,3):[...smallest(matchingStyle,2),...smallest(eligible,1)]):compact?eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth||tagScore(b,options)-tagScore(a,options)).slice(0,6):[...sampleWeighted(eligible,4,product=>1+tagScore(product,options),random),
+  const selected=tight?(attempt%2?smallest(eligible,3):[...smallest(matchingStyle,2),...smallest(eligible,1)]):compact?eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth||rate(b)-rate(a)).slice(0,6):[...sampleWeighted(eligible,4,product=>Math.max(.2,1+rate(product)),random),
     ...eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth).slice(0,2)];
   const modes=new Set<string>();
-  if(!tight) for(const product of eligible.slice().sort((a,b)=>tagScore(b,options)-tagScore(a,options))) {
+  if(!tight) for(const product of eligible.slice().sort((a,b)=>rate(b)-rate(a))) {
     const mode=placementPolicy(productFurniture(product,'candidate')).installation;
     if(!modes.has(mode)){modes.add(mode);selected.push(product);}
   }
   const unique=[...new Map(selected.map(product=>[product.productId,product])).values()].slice(0,8);
   if(unique.length>1&&options.mode==='preserve') { const shift=attempt%unique.length; unique.push(...unique.splice(0,shift)); }
-  const result=unique.map(product=>({item:productFurniture(product,slot.id),score:tagScore(product,options),warning:product.styleTags.includes(options.style)?'':`${product.label}: 선택한 스타일과 완전히 일치하지 않습니다.`}));
+  const result=unique.map(product=>({item:productFurniture(product,slot.id),score:rate(product),warning:product.styleTags.includes(options.style)?'':recent.size&&similar(product)?`${product.label}: ${SIMILAR_STYLE_NOTE} ${styleNames[similar(product)!]} 상품입니다.`:`${product.label}: 선택한 스타일과 완전히 일치하지 않습니다.`}));
   if(slot.original&&(!options.constraints?.strictStyle||slot.original.styleTags?.includes(options.style))) result.push({item:structuredClone(slot.original),score:(slot.original.styleTags?.includes(options.style)?3:0),warning:options.mode==='preserve'?`${slot.original.name}: 위치·크기 조건에 맞는 대체 상품 대신 기존 가구를 유지했습니다.`:!products.length?`${slot.original.name}: 같은 크기의 대체 상품이 없어 기존 가구를 유지합니다.`:''});
   return result;
 }
@@ -389,6 +408,10 @@ export function generateRecommendations(input:RoomLayout,requested:Recommendatio
   const recovery=options.constraints?'‘조건 다시 수정’에서 가구 개수나 포함할 조건을 조정해 주세요.':options.keepTypes?'종류·개수 유지 또는 크기 유지 조건과 가구 자물쇠 고정을 확인해 주세요.':'가구 자물쇠 고정을 확인하거나 다른 스타일로 다시 시도해 주세요.';
   const messages=proposals.length===0?[`현재 방 크기와 선택한 조건으로 배치를 찾지 못했습니다. ${recovery}`,...[...failures].slice(0,3)]:
     proposals.length<3?[`현재 조건에서 서로 다른 추천안 ${proposals.length}개를 찾았습니다. 조건을 임의로 해제하지 않았습니다.`]:[];
+  // Avoiding what was shown is a preference: never answer "nothing fits" because of it.
+  if(!proposals.length&&options.recentProductIds?.length)return generateRecommendations(input,{...requested,recentProductIds:undefined});
+  if(options.recentProductIds?.length&&proposals.some(proposal=>proposal.validation.warnings.some(warning=>warning.includes(SIMILAR_STYLE_NOTE))))
+    messages.unshift(`새로 보여드릴 ${styleNames[options.style]} 상품이 없는 가구는 비슷한 스타일에서 골랐습니다. 어떤 상품인지는 주의사항에서 확인할 수 있습니다.`);
   if(compactRecovery)messages.unshift('공간에 맞춰 자동 기본 구성의 종류·개수 기준을 풀고 작은 가구로 추천했습니다. 선택한 스타일과 다른 상품은 주의사항에서 확인할 수 있습니다.');
   return {proposals,messages,seed,...(proposals.length?{}:{noFit:'crowded' as const})};
 }

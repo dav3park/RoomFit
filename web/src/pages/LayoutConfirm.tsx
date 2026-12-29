@@ -19,6 +19,7 @@ import {
   readCurrentPreferences,
   saveRoomPreferences,
 } from "../config/roomPreferences";
+import { WorkspaceSync } from "../config/workspaceSync";
 import { captureCanvasThumbnail, saveRoomThumbnail } from "../config/roomThumbnails";
 import { completeRoomSetupSession } from "../config/roomSetupSession";
 import {
@@ -71,6 +72,7 @@ export default function LayoutConfirm() {
   const [showShoppingList, setShowShoppingList] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState("");
+  const [needsWorkspace, setNeedsWorkspace] = useState(false);
   const [products, setProducts] = useState<MockProductApiItem[]>([]);
   const [productStatus, setProductStatus] = useState<ShoppingListLoadStatus>("loading");
   const [productRequestVersion, setProductRequestVersion] = useState(0);
@@ -174,8 +176,20 @@ export default function LayoutConfirm() {
         if (localStorage.getItem("roomfit:selectedRoomId") !== roomLayout.id) {
           throw new Error("선택한 방이 변경되었습니다.");
         }
-        localStorage.setItem(`roomfit:workspaceDraft:${roomLayout.id}`, JSON.stringify(roomLayout));
-        localStorage.setItem("roomfit:selectedRoomLayout", JSON.stringify(roomLayout));
+        if (backendRoomId === null) throw new Error("서버에 만든 방이 아닙니다.");
+        const sync = new WorkspaceSync(roomLayout.id, backendRoomId);
+        sync.resume();
+        const saved = await sync.saveNow(roomLayout);
+        sync.close();
+        if (saved !== "saved") {
+          setConfirmError(saved === "conflict"
+            ? "다른 곳에서 먼저 저장한 배치가 있습니다. 작업실로 돌아가 사용할 배치를 골라 주세요."
+            : saved === "offline"
+              ? "서버에 저장하지 못했습니다. 편집 내용은 이 브라우저에 있습니다. 연결을 확인하고 다시 확정해 주세요."
+              : "배치를 저장하지 못했습니다. 이 창을 닫지 말고 연결을 확인한 뒤 다시 확정해 주세요.");
+          setNeedsWorkspace(saved === "conflict");
+          return;
+        }
         const container = roomViewerContainerRef.current;
         const thumbnail = container && captureCanvasThumbnail(container);
         if (thumbnail) saveRoomThumbnail(roomLayout.id, thumbnail);
@@ -293,7 +307,6 @@ export default function LayoutConfirm() {
               <SummaryItem label="가구 / 소품" value={`${furnitureCount}개`} />
             </dl>
 
-            {workspaceRoom && <p className="mt-5 text-sm font-semibold leading-6 text-[#777777]">배치는 이 브라우저에 저장됩니다. 서버 저장은 연결 예정입니다.</p>}
             <div className="mt-6 border-t border-[#eeeeee] pt-6">
               {!justConfirmed ? (
                 <button
@@ -308,7 +321,7 @@ export default function LayoutConfirm() {
                 <>
                   <div className="flex items-center gap-2.5 rounded-lg bg-[#eefbf1] px-5 py-4 text-sm font-bold text-[#16803a]">
                     <FiCheck className="h-5 w-5 shrink-0" />
-                    {workspaceRoom ? "현재 브라우저에 최종 배치를 저장했습니다." : "이 방에 배치가 저장되었어요. 다시 열어도 이 결과가 보여요."}
+                    이 방에 배치가 저장되었어요. 다시 열어도 이 결과가 보여요.
                   </div>
 
                   <button
@@ -337,6 +350,15 @@ export default function LayoutConfirm() {
               <p role="alert" className="mt-4 rounded-lg bg-[#fff1f1] px-4 py-3 text-sm font-bold text-[#b42318]">
                 {confirmError}
               </p>
+            )}
+            {needsWorkspace && (
+              <button
+                type="button"
+                onClick={() => navigate("/workspace")}
+                className="mt-3 w-full rounded-lg border border-[#dddddd] bg-white px-5 py-3 text-sm font-extrabold transition-colors hover:bg-[#f6f6f6]"
+              >
+                작업실로 돌아가기
+              </button>
             )}
           </aside>
 

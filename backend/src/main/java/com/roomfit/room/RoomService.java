@@ -9,6 +9,7 @@ import com.roomfit.room.dto.RoomResponse;
 import com.roomfit.room.dto.RoomUploadRequest;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,12 +23,15 @@ public class RoomService {
     private final RoomRepository roomRepository;
     private final RoomAccessService roomAccessService;
     private final RoomPlanImportValidator roomPlanImportValidator;
+    private final WorkspaceDraftRepository workspaceDraftRepository;
 
     public RoomService(RoomRepository roomRepository, RoomAccessService roomAccessService,
-                       RoomPlanImportValidator roomPlanImportValidator) {
+                       RoomPlanImportValidator roomPlanImportValidator,
+                       WorkspaceDraftRepository workspaceDraftRepository) {
         this.roomRepository = roomRepository;
         this.roomAccessService = roomAccessService;
         this.roomPlanImportValidator = roomPlanImportValidator;
+        this.workspaceDraftRepository = workspaceDraftRepository;
     }
 
     public RoomResponse getRoom(Long roomId) {
@@ -60,11 +64,13 @@ public class RoomService {
                 .toList();
     }
 
+    @Transactional
     public void deleteUploadedRoom(Long roomId) {
         Room room = roomAccessService.findWritableRoom(roomId);
         if (room.getSource() != RoomSource.ROOMPLAN) {
             throw new CustomException(ErrorCode.ROOM_DELETE_NOT_ALLOWED);
         }
+        workspaceDraftRepository.deleteByRoomId(roomId);
         roomRepository.deleteById(roomId);
     }
 

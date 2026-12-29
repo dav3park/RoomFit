@@ -34,6 +34,7 @@ import RecommendationThumbnail from '../recommendation/RecommendationThumbnail';
 import { MAX_ACTIVE_FURNITURE } from '../config/furnitureAdditionPolicy';
 import { getFurnitureSelectionBlockReason } from '../config/furnitureSelectionPolicy';
 import { getLayoutAppliedColorScheme, getLayoutAppliedPreferredColorTone, resolveRoomLayoutPreferredColorTone } from '../config/appliedColorTone';
+import type { WorkspaceSaveState } from '../config/workspaceSync';
 import DesignConsultationPanel from '../components/editor/DesignConsultationPanel';
 import { useDesignConsultationDraft } from '../components/editor/useDesignConsultationDraft';
 import { isFixtureFurniture, isImmovableFixture } from "../config/fixtureType";
@@ -43,9 +44,21 @@ const styles = [{ id: 'minimal', title: '미니멀', image: minimal }, { id: 'na
 const purposes = ['휴식', '업무 / 공부', '취미 / 여가', '수납'] as const;
 const axes = [{ id: 'width', label: '가로' }, { id: 'depth', label: '세로' }] as const;
 
+const saveLabels: Record<WorkspaceSaveState, string> = {
+  saved: '저장됨', saving: '저장 중…', offline: '이 브라우저에만 저장됨', unsaved: '저장하지 못함', conflict: '저장할 배치 선택 필요',
+};
+const saveHelp: Record<WorkspaceSaveState, string> = {
+  saved: '가구를 변경할 때마다 자동으로 저장됩니다.',
+  saving: '가구를 변경할 때마다 자동으로 저장됩니다.',
+  offline: '서버에 저장하지 못했습니다. 편집 내용은 이 브라우저에 있고, 연결되면 다시 저장합니다.',
+  unsaved: '서버와 브라우저에 모두 저장하지 못했습니다. 저장될 때까지 이 창을 닫지 마세요.',
+  conflict: '다른 곳에서 먼저 저장한 배치가 있습니다.',
+};
+
 interface WorkspaceService {
   initialRoom: RoomLayout;
-  onSave: (room: RoomLayout) => RoomLayout;
+  saveState: WorkspaceSaveState;
+  onSave: (room: RoomLayout) => void;
   onNext: (room: RoomLayout) => Promise<void>;
   onChooseRoom: (room: RoomLayout) => Promise<void>;
 }
@@ -136,7 +149,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     // A drag records one step when it ends, not one per pointer move.
     if (!moving.current) { const previous = {room:latestRoom.current,palette:latestPalette.current}; setHistory(value => recordChange(value, previous, group)); }
     showRoom(next);
-    setNotice('배치를 변경했습니다. 현재 상태는 이 브라우저에 자동 저장됩니다.');
+    setNotice(service ? '배치를 변경했습니다.' : '배치를 변경했습니다. 현재 상태는 이 브라우저에 자동 저장됩니다.');
   }
   function showRoom(next: RoomLayout) {
     consultationDraft.invalidateAnalysis();
@@ -343,7 +356,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     <header className="demo-header">
       <Link to="/" className="demo-logo">ROOMFIT</Link>
       <span className="demo-name">배치 작업실 {!service && <span className="demo-badge">UI 데모</span>}</span>
-      {service ? <div className="demo-header-actions"><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>이전 단계</button><Button disabled={busy || generating || preparing || !!candidate} onClick={goNext}>다음 단계</Button></div> : <>      <div className="demo-header-actions"><Button onClick={() => { setConfirmed(true); setNotice('확정 화면 예시입니다. 실제 배치는 저장·확정되지 않았습니다.'); }} disabled={!!candidate || issues.some(item => item.severity === 'ERROR')}>데모 확정</Button></div></> }
+      {service ? <div className="demo-header-actions"><span className="demo-save-status" data-state={service.saveState} role="status">{saveLabels[service.saveState]}</span><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>이전 단계</button><Button disabled={busy || generating || preparing || !!candidate} onClick={goNext}>다음 단계</Button></div> : <>      <div className="demo-header-actions"><Button onClick={() => { setConfirmed(true); setNotice('확정 화면 예시입니다. 실제 배치는 저장·확정되지 않았습니다.'); }} disabled={!!candidate || issues.some(item => item.severity === 'ERROR')}>데모 확정</Button></div></> }
     </header>
     {!service && <div className="demo-disclaimer">로컬 샘플 배치입니다. AI 디자인 상담에서 분석을 요청할 때만 사진·설명을 전송하며, 배치는 서버에 저장하지 않습니다.</div>}
     <div className={`demo-workspace ${panelOpen ? '' : 'demo-panel-collapsed'} ${selected && !candidate ? 'demo-has-selection' : ''}`}>
@@ -377,8 +390,8 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
             <DemoValidationPanel report={validationReport} preview={!!candidate} selectedId={selectedId} onSelect={candidate?undefined:showFurniture} />
             {service ? <section className="demo-inspector-section">
               <h2>자동 저장</h2>
-              <p className="demo-save-state">{saveError ? '자동 저장 실패' : '현재 배치 자동 저장'}</p>
-              <p className="demo-help">가구를 변경할 때마다 현재 배치가 이 브라우저에 자동 저장됩니다. 상단 다음 단계에서 최종 배치를 확인할 수 있습니다.</p>
+              <p className="demo-save-state">{saveError ? '자동 저장 실패' : saveLabels[service.saveState]}</p>
+              <p className="demo-help">{saveHelp[service.saveState]} 상단 다음 단계에서 최종 배치를 확인할 수 있습니다.</p>
               <button className="demo-outline" onClick={() => { setTool('furniture'); setPanelOpen(true); setNotice('가구 탐색 메뉴에서 배치를 계속 편집할 수 있습니다.'); }}>가구 편집으로 돌아가기</button>
             </section> : <section className="demo-inspector-section">
               <h2>저장 · 최종 확정</h2>
@@ -457,6 +470,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
         <p className="demo-clearance-note">파랑: 침범 없음 · 주황: 권장 접근 공간 침범 · 빨강: 본체 충돌·경계 이탈 또는 개폐 공간 침범. 옷장은 가로의 ½, 서랍장은 기존 전면 여유 값으로 근사합니다. 문은 문 폭을 반지름으로 안쪽 90° 열림을 가정합니다. 상품별 개폐 방식·경첩·서랍 인출량은 미확인입니다.</p>
 
         <div className="demo-viewer-footer"><span>{candidate ? '추천 메뉴에서 미리보기를 적용하거나 현재 배치로 돌아갈 수 있습니다.' : '가구를 선택해 드래그 · 배경을 드래그해 둘러보기'}</span><button className="demo-outline" onClick={() => setCameraKey(key => key + 1)}>중앙 보기</button></div>
+        {service && (service.saveState === 'offline' || service.saveState === 'unsaved') && <p className="demo-save-error">{saveHelp[service.saveState]}</p>}
         {saveError && <p className="demo-save-error" role="alert">{saveError}</p>}
         <p className="demo-notice" role="status" aria-live="polite">{notice}</p>
       </section>

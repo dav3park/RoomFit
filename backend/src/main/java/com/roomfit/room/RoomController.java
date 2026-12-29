@@ -5,6 +5,8 @@ import com.roomfit.room.dto.FurnitureUpdateRequest;
 import com.roomfit.room.dto.RoomFurnitureReplaceRequest;
 import com.roomfit.room.dto.RoomResponse;
 import com.roomfit.room.dto.RoomUploadRequest;
+import com.roomfit.room.dto.WorkspaceDraftRequest;
+import com.roomfit.room.dto.WorkspaceDraftResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -22,9 +24,11 @@ import java.util.List;
 public class RoomController {
 
     private final RoomService roomService;
+    private final WorkspaceDraftService workspaceDraftService;
 
-    public RoomController(RoomService roomService) {
+    public RoomController(RoomService roomService, WorkspaceDraftService workspaceDraftService) {
         this.roomService = roomService;
+        this.workspaceDraftService = workspaceDraftService;
     }
 
     @GetMapping("/samples")
@@ -128,6 +132,31 @@ public class RoomController {
     public CommonResponse<RoomResponse> replaceFurniture(@PathVariable Long roomId,
                                                             @RequestBody RoomFurnitureReplaceRequest request) {
         return CommonResponse.ok(roomService.replaceFurniture(roomId, request.getFurniture()));
+    }
+
+    @GetMapping("/{roomId}/workspace")
+    @Operation(summary = "작업실 편집본 조회", description = "웹 작업실에서 마지막으로 저장한 편집본을 조회합니다. 저장한 적이 없으면 version은 0, layout은 null입니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "404", description = "존재하지 않거나 접근할 수 없는 roomId")
+    })
+    public CommonResponse<WorkspaceDraftResponse> getWorkspaceDraft(@PathVariable Long roomId) {
+        return CommonResponse.ok(workspaceDraftService.find(roomId));
+    }
+
+    @PutMapping("/{roomId}/workspace")
+    @Operation(summary = "작업실 편집본 저장", description = "편집본을 받은 그대로 저장합니다. 겹치거나 방을 벗어난 가구가 있어도 저장합니다. "
+            + "baseVersion에는 편집을 시작할 때 본 version을 보냅니다. 그 사이 다른 기기가 저장했으면 덮어쓰지 않고 WORKSPACE_CONFLICT를 반환합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저장 성공. 새 version을 반환하며 layout은 생략(null)"),
+            @ApiResponse(responseCode = "400", description = "baseVersion이 없거나 layout이 올바르지 않음"),
+            @ApiResponse(responseCode = "403", description = "샘플 방"),
+            @ApiResponse(responseCode = "404", description = "존재하지 않거나 접근할 수 없는 roomId"),
+            @ApiResponse(responseCode = "409", description = "WORKSPACE_CONFLICT: 다른 곳에서 먼저 저장함")
+    })
+    public CommonResponse<WorkspaceDraftResponse> saveWorkspaceDraft(@PathVariable Long roomId,
+                                                                     @RequestBody WorkspaceDraftRequest request) {
+        return CommonResponse.ok(workspaceDraftService.save(roomId, request));
     }
 
     @PutMapping("/{roomId}/furniture")

@@ -71,7 +71,7 @@ describe("Layout confirm scoped recovery", () => {
     expect(html).toContain("새 작업실에서 편집한 방");
     expect(html).not.toContain("이전 확정 배치");
     expect(html).toContain("확정하기");
-    expect(html).toContain("배치는 이 브라우저에 저장됩니다");
+    expect(html).not.toContain("브라우저에 저장");
   });
 
   it("does not show a workspace snapshot for a different selected room", () => {

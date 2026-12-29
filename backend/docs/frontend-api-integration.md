@@ -45,6 +45,8 @@ http://localhost:8080
 - FURNITURE_ARRAY_MISMATCH
 - PRODUCT_NOT_FOUND
 - ROOM_NOT_FOUND
+- WORKSPACE_CONFLICT
+- WORKSPACE_NOT_ALLOWED
 - LAYOUT_NOT_FOUND
 - ALREADY_CONFIRMED
 - UNSUPPORTED_FEEDBACK_INTENT
@@ -237,6 +239,37 @@ Response
   },
   "error": null
 }
+4-1. 작업실 편집본 조회·저장
+GET /api/rooms/{roomId}/workspace
+PUT /api/rooms/{roomId}/workspace
+용도
+
+웹 작업실의 편집본을 방마다 하나씩 저장합니다. 서버는 layout을 해석하지 않고 받은 그대로 돌려줍니다.
+겹치거나 방을 벗어난 가구가 있어도 저장합니다. 스캔 원본인 방 데이터는 바뀌지 않습니다.
+방을 삭제하면 편집본도 삭제됩니다.
+
+GET Response (저장한 적이 없으면 version은 0, updatedAt과 layout은 null)
+{
+  "success": true,
+  "data": {
+    "version": 3,
+    "updatedAt": "2026-12-29T01:59:00Z",
+    "layout": { "id": "api-room-1", "walls": [], "furniture": [] }
+  },
+  "error": null
+}
+PUT Request
+{
+  "baseVersion": 3,
+  "layout": { "id": "api-room-1", "walls": [], "furniture": [] }
+}
+baseVersion에는 편집을 시작할 때 받은 version을 보냅니다. 저장한 적이 없으면 0입니다.
+성공하면 새 version과 updatedAt을 반환하고 layout은 null입니다.
+
+- 400 INVALID_REQUEST_BODY: baseVersion이 없거나, layout에 walls·furniture 배열이 없거나, 100만 자를 넘습니다.
+- 403 WORKSPACE_NOT_ALLOWED: 샘플 방입니다.
+- 404 ROOM_NOT_FOUND: 방이 없거나 접근할 수 없습니다.
+- 409 WORKSPACE_CONFLICT: 다른 곳에서 먼저 저장했습니다. 덮어쓰지 말고 다시 조회해 사용자가 고르게 합니다.
 5. 스타일 이미지 목록 조회
 GET /api/styles/images
 용도

@@ -59,7 +59,7 @@
 | 앱이 90°/270° 가구의 width/depth를 바꿔 보내고, 웹과 서버가 다시 회전시킨다 | `RoomScanController.worldAlignedFootprint()`, `FurnitureMesh.tsx`, `FurnitureBoundary.footprint()` | 화면과 서버 충돌 검사가 모두 틀어진다 |
 | 업로드 시 서버가 가구를 이동 → 회전 → 제외한다 | `RoomPlanImportValidator` | 스캔 원본이 훼손된다 |
 | 앱과 웹도 각각 위치를 보정한다 | `clampFootprintCenter()`, `rooms.ts`의 `toFurniture()` | 서버만 고치면 원본이 보존되지 않는다 |
-| 작업실 편집본은 브라우저에만 저장된다. **작업실에서 "확정"해도 서버에 저장되지 않는다** | `Workspace.tsx`, `LayoutConfirm.tsx`의 `workspaceRoom` 분기 | 다른 기기나 브라우저에서 이어서 쓸 수 없다 |
+| (해결, PR 3-1) 작업실 편집본과 "확정"을 서버에 저장한다. 방 목록 썸네일은 아직 브라우저에만 있다 | `workspaceSync.ts`, `WorkspaceDraftService` | 로그인 전에는 같은 UUID를 쓰는 기기끼리만 이어서 쓸 수 있다 |
 | 작업실 추천은 서버가 아니라 브라우저에서 계산한다 | `web/src/recommendation/engine.ts` (Web Worker) | 예산·조화 조건을 `AgentContext`에만 넣으면 적용되지 않는다 |
 | 추천 seed는 이미 매번 바뀐다. 중복은 상품 부족 영향이 크다 | `WorkspaceDemo.tsx`, `furniture-catalog.json` | 미드센추리 침대·소파가 각각 1종이다 |
 | 카탈로그 193종의 가격이 모두 없다 | `furniture-catalog.json` | 가격 UI보다 데이터가 먼저다 |
@@ -109,7 +109,7 @@
 - [x] 웹의 `toRoomUploadRequest()`가 v2를 보내게 한다. 웹은 이미 가구 자체 크기를 보낸다.
 - [x] 서버가 v1의 90°/270° 가구를 v2로 변환. 앱 스캔 ID(대문자 UUID)인 가구에만 적용
 - [x] 앱의 크기 스왑 제거, v2 전송. 단, `clampFootprintCenter()`에는 회전된 크기를 계속 넘긴다.
-- [ ] `rooms.ts`, `liveValidation.ts`, `placement.ts`에서 부호를 바꾸지 않고 넘기는 `rotationY` 점검
+- [x] `rooms.ts`, `liveValidation.ts`, `placement.ts`에서 부호를 바꾸지 않고 넘기는 `rotationY` 점검
 - [x] `normalizeRotation()`이 약 6.28 이하를 라디안으로 추측하는 처리 제거
 
 - [ ] Xcode 빌드와 실제 기기 스캔으로 확인
@@ -231,9 +231,10 @@
 ## 3단계. 서버 저장·계정·공유·원룸 지도
 
 ### PR 3-1. 편집본 서버 저장
-- [ ] 작업실 자동 저장과 확정을 서버에 연결. 브라우저 저장은 오프라인 대비용으로만 사용
-- [ ] 여러 기기에서 동시에 고칠 때를 위한 버전 충돌 처리
-- [ ] 기존 브라우저 편집본을 서버로 옮기기
+- [x] 작업실 자동 저장과 확정을 서버에 연결. 브라우저 저장은 오프라인 대비용으로만 사용
+- [x] 여러 기기에서 동시에 고칠 때를 위한 버전 충돌 처리. 덮어쓰지 않고 사용자가 고른다.
+- [x] 기존 브라우저 편집본을 서버로 옮기기. 그 방의 작업실을 다시 열 때 올라간다.
+- [ ] 운영과 같은 PostgreSQL에서 새 테이블(`workspace_draft`) 생성과 저장 확인
 
 ### PR 3-2. 계정
 - [ ] 비회원으로 시작하고, 저장·기기 이동이 필요할 때 로그인 제안

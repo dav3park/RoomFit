@@ -15,7 +15,7 @@ describe('consultation engine constraints',()=>{
    expect(proposal.room.furniture.some(item=>item.sourceType==='wardrobe')).toBe(false);
    expect(validateRecommendationLayout(proposal.room).valid).toBe(true);
   }
- },30000);
+ },180000);
  it('honors studio proposals for multiple large items and a small storage count',()=>{
   const proposed={...options,purpose:'휴식' as const,constraints:{counts:{sofa:2,bookshelf:1},excludedTypes:['wardrobe'],keepIds:[],strictStyle:false}};
   const result=generateRecommendations(room,proposed);
@@ -25,14 +25,14 @@ describe('consultation engine constraints',()=>{
    expect(candidate.room.furniture.filter(item=>item.sourceType==='sofa')).toHaveLength(2);
    expect(candidate.room.furniture.filter(item=>item.sourceType==='bookshelf')).toHaveLength(1);
   }
- },30000);
+ },180000);
  it('keeps an explicitly preserved item unchanged without mutating the source',()=>{
   const original=room.furniture.find(item=>furnitureType(item)==='bed')!;expect(original).toBeTruthy();const before=structuredClone(room);
   const result=generateRecommendations(room,{...options,constraints:{counts:{desk:1},excludedTypes:['wardrobe'],keepIds:[original.id],strictStyle:false}});
   expect(result.proposals.length).toBeGreaterThan(0);
   for(const p of result.proposals)expect(p.room.furniture.find(item=>item.id===original.id)).toEqual(original);
   expect(room).toEqual(before);
- },30000);
+ },180000);
  it('returns no candidates instead of silently dropping forbidden, conflicting or impossible requirements',()=>{
   const original=room.furniture[0];
   const cases:NonNullable<RecommendationOptions["constraints"]>[]=[

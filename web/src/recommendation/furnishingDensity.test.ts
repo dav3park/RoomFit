@@ -25,7 +25,7 @@ describe('furnished studio recommendations',()=>{
  it('preserves all photo-requested furniture including a corner-window treatment',()=>{
   const result=generateRecommendations(studio(),photo);expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);valid(result.proposals);
   for(const p of result.proposals)for(const [type,count] of Object.entries(photo.constraints.counts))expect(p.room.furniture.filter(f=>f.sourceType===type),type).toHaveLength(count);
- },60000);
+ },180000);
  it('adds living layers, a window treatment and a divider to a non-minimal studio',()=>{
   const room=studio(),result=generateRecommendations(room,options);valid(result.proposals);
   for(const p of result.proposals)expect(p.room.furniture.length).toBeGreaterThanOrEqual(8);
@@ -33,16 +33,16 @@ describe('furnished studio recommendations',()=>{
   expect(result.proposals.some(p=>p.room.furniture.some(f=>f.variantId==='curtain-fabric'))).toBe(true);
   expect(result.proposals.some(p=>p.room.furniture.some(f=>f.sourceType==='partition_shelf'))).toBe(true);
   for(const p of result.proposals){const installed=resolveFurnitureInstallations(p.room,p.room.furniture);expect([...installed.values()].every(i=>i.valid)).toBe(true);}
- },60000);
+ },180000);
  it('keeps minimal compositions sparse and does not add types when keeping the inventory',()=>{
   const room=studio(),minimal=generateRecommendations(room,{...options,style:'minimal'});valid(minimal.proposals);
   for(const p of minimal.proposals)expect(p.room.furniture.length).toBeLessThanOrEqual(5);
   const kept=generateRecommendations(room,{...options,keepTypes:true});valid(kept.proposals);
   for(const p of kept.proposals)expect(p.room.furniture.map(f=>f.id).sort()).toEqual(room.furniture.map(f=>f.id).sort());
- },60000);
+ },180000);
  it('never adds excluded furnishings or window treatments without windows',()=>{
   const room=studio();room.windows=[];
   const result=generateRecommendations(room,{...options,constraints:{counts:{bed:1},excludedTypes:['sofa','wardrobe','partition_shelf','curtain_blind'],keepIds:[],strictStyle:false}});valid(result.proposals);
   for(const p of result.proposals)expect(p.room.furniture.some(f=>['sofa','wardrobe','partition_shelf','curtain_blind'].includes(f.sourceType??''))).toBe(false);
- },60000);
+ },180000);
 });

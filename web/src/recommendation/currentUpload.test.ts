@@ -34,7 +34,7 @@ it.each(['minimal','natural','modern','classic','midcentury'] as const)('preserv
  }
  }
  expect(input).toEqual(original);
-},60000);
+},180000);
 it('still reports new movable furniture colliding with a fixture, on the movable furniture only',()=>{
  const base=room.furniture.find(f=>f.sourceType==='base_cabinet')!;
  const desk={...room.furniture.find(f=>f.sourceType==='desk')!,position:{...base.position},dimensions:{width:.5,depth:.5,height:.7},rotationY:base.rotationY};

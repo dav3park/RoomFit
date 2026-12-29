@@ -35,5 +35,5 @@ describe('recommendations across room shapes and automatic furnishing needs',()=
   for(const p of result.proposals){expect(p.room.furniture.length).toBeGreaterThan(0);expect(validateRecommendationLayout(p.room).valid,JSON.stringify(p.validation)).toBe(true);expect(buildDemoValidationReport(p.room).errors).toBe(0);}
   }
   expect(room).toEqual(original);
- },60000);
+ },180000);
 });

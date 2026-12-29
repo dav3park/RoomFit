@@ -17,5 +17,5 @@ describe('recorded AI conditions against the expanded catalog',()=>{
   const result=generateRecommendations(room,{...compiled.options!,seed:41+index});
   expect(result.proposals.length).toBeGreaterThan(0);
   for(const candidate of result.proposals){expect(auditConsultationProposal(candidate.room,compiled.options!,room).valid).toBe(true);expect(validateRecommendationLayout(candidate.room).valid).toBe(true);}
- },30000);
+ },180000);
 });

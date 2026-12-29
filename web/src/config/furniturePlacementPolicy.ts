@@ -14,12 +14,15 @@ export interface FurniturePlacementPolicy {
 }
 const defaults:Record<string,FurniturePlacementPolicy>=metadata.defaults as Record<string,FurniturePlacementPolicy>;
 const overrides:Record<string,Partial<FurniturePlacementPolicy>>=metadata.overrides as Record<string,Partial<FurniturePlacementPolicy>>;
-const policies=new Map<string,FurniturePlacementPolicy>();
+// Nested maps avoid building a key string on every lookup; the recommendation engine calls this millions of times.
+const policies=new Map<string,Map<string,FurniturePlacementPolicy>>();
 export function getFurniturePlacementPolicy(variantId?:string|null,canonicalType?:string):FurniturePlacementPolicy {
- const key=`${variantId??''}:${canonicalType??''}`,cached=policies.get(key);if(cached)return cached;
+ const variantKey=variantId??'',typeKey=canonicalType??'';
+ let byType=policies.get(variantKey);if(!byType)policies.set(variantKey,byType=new Map());
+ const cached=byType.get(typeKey);if(cached)return cached;
  const type=normalizeCanonicalFurnitureType((variantId?overrides[variantId]?.canonicalType:undefined)??canonicalType);
  const policy={...(type?defaults[type]:undefined)??{installation:'FLOOR' as const,roles:[]},...(variantId?overrides[variantId]:undefined)};
- policies.set(key,policy);return policy;
+ byType.set(typeKey,policy);return policy;
 }
 export function placementPolicy(item:Furniture):FurniturePlacementPolicy {
  // 스캔된 벽걸이(상부장·TV)는 카탈로그 policy 대신 스캔 높이를 쓴다 — 백엔드 FurnitureInstallationPolicy와 동일.

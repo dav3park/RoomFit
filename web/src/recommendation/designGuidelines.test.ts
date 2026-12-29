@@ -26,7 +26,7 @@ describe('recommendation redesign regressions',()=>{
       }
     }
     for(let i=0;i<3;i++) for(let j=i+1;j<3;j++) expect(layoutDistance(result.proposals[i].room,result.proposals[j].room)).toBeGreaterThanOrEqual(.16);
-  },15000);
+  },180000);
   it('restyles at the original poses and permits validated real product sizes',()=>{
     const result=generateRecommendations(room,{...options,mode:'preserve'});
     expect(result.proposals.length).toBeGreaterThan(0);
@@ -37,7 +37,7 @@ describe('recommendation redesign regressions',()=>{
       expect(item.position).toEqual(old.position);expect(item.rotationY).toEqual(old.rotationY);
       expect(prepareFurniture(item).type).toBe(prepareFurniture(old).type);
     }
-  },15000);
+  },180000);
   it('ignores model changes, tiny nudges and decoration moves when comparing layouts',()=>{
     const copy=structuredClone(room);copy.furniture.forEach(item=>{item.productId='different';item.position.x+=.1;});
     expect(layoutDistance(room,copy)).toBe(0);

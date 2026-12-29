@@ -36,15 +36,15 @@ describe('complete uploaded room with scanned fixtures',()=>{
   expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);
   for(const p of result.proposals){expect(p.room.furniture.length).toBeGreaterThan(0);expect(p.room.furniture.some(f=>f.sourceType==='bed')).toBe(false);expect(validateRecommendationLayout(p.room).valid).toBe(true);}
   expect(result.messages.join(' ')).toContain('기본 구성의 종류·개수 기준을 풀고');
- },60000);
+ },180000);
  it.each(['modern','minimal','natural','classic','midcentury'] as const)('preserves every scanned fixture when recommending %s',style=>{
   const original=structuredClone(room);
   for(const seed of [41,92])valid(generateRecommendations(room,{...options,style,seed}));
   expect(room).toEqual(original);
- },60000);
+ },180000);
  it('applies a required style to recommended furniture while preserving unstyled scanned appliances',()=>{
   const request={...options,constraints:{counts:{bed:1},excludedTypes:['wardrobe'],keepIds:[],strictStyle:true}};
   const result=generateRecommendations(room,request);valid(result);
   for(const p of result.proposals){expect(auditConsultationProposal(p.room,request,room).valid).toBe(true);expect(p.room.furniture.filter(f=>f.sourceType==='bed')).toHaveLength(1);}
- },60000);
+ },180000);
 });

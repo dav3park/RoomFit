@@ -117,6 +117,19 @@ function distanceToBody(point: Vector2D,item: Furniture) {
   const x=dx*c-dz*s,z=dx*s+dz*c,local=resolveFurnitureLocalFootprint(item);
   return Math.hypot(Math.max(local.minX-x,0,x-local.maxX),Math.max(local.minZ-z,0,z-local.maxZ));
 }
+/** Same test as distanceToBody(point,item)<radius, with the per-furniture work done once for a whole grid. */
+function createBodyProximityCheck(item: Furniture,radius: number) {
+  const {x:originX,z:originZ}=item.position,c=Math.cos(item.rotationY),s=Math.sin(item.rotationY);
+  const {minX,maxX,minZ,maxZ}=resolveFurnitureLocalFootprint(item);
+  return (point: Vector2D) => {
+    const dx=point.x-originX,dz=point.z-originZ;
+    const x=dx*c-dz*s,gapX=x<minX?minX-x:x>maxX?x-maxX:0;
+    if(gapX>=radius)return false;
+    const z=dx*s+dz*c,gapZ=z<minZ?minZ-z:z>maxZ?z-maxZ:0;
+    if(gapZ>=radius)return false;
+    return Math.hypot(gapX,gapZ)<radius;
+  };
+}
 function accessPoints(entry: PreparedFurniture, offset: number): Vector2D[] {
   const local=resolveFurnitureLocalFootprint(entry.item),c=Math.cos(entry.item.rotationY),s=Math.sin(entry.item.rotationY);
   const transform=(x:number,z:number)=>({x:entry.item.position.x+x*c+z*s,z:entry.item.position.z-x*s+z*c});
@@ -175,7 +188,8 @@ export function validateCirculation(room: RoomLayout, grid?: CirculationGrid): L
   const free=new Uint8Array(floor.length), visited=new Uint8Array(free.length);
   const point=(id:number)=>points[id];
   let freeCount=0;
-  for(let id=0;id<free.length;id++) if(floor[id]&&!physical.some(entry=>distanceToBody(points[id],entry.item)<radius)) {
+  const nearBody=physical.map(entry=>createBodyProximityCheck(entry.item,radius));
+  for(let id=0;id<free.length;id++) if(floor[id]&&!nearBody.some(isNear=>isNear(points[id]))) {
     free[id]=1;freeCount++;
   }
   const flood=(start:number,marks:Uint8Array)=>{

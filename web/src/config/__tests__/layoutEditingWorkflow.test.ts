@@ -454,7 +454,7 @@ describe("Draft layout editing workflow", () => {
     const manageState = await prepareManagedFurnitureDraft(storage, api, browser);
     const preferenceState = await refreshActiveDraftNavigationState(storage, api);
     const referenceState = await refreshActiveDraftNavigationState(storage, api);
-    const addFurnitureState = await prepareAdditionalFurnitureForEditor(storage, api);
+    const addFurnitureState = await prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage());
 
     for (const state of [manageState, preferenceState, referenceState, addFurnitureState]) {
       expect(state).toMatchObject({
@@ -544,7 +544,7 @@ describe("Draft layout editing workflow", () => {
     const api = fakeApi({ active });
 
     const before = JSON.stringify(active.recommendedFurniture);
-    const result = await prepareAdditionalFurnitureForEditor(storage, api);
+    const result = await prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage());
 
     expect(JSON.stringify(result?.layoutResponse?.recommendedFurniture)).toBe(before);
     expect(api.createDefaultAgentContext).not.toHaveBeenCalled();
@@ -561,7 +561,7 @@ describe("Draft layout editing workflow", () => {
     const added = response(11, false, 10, addedItems);
     const api = fakeApi({ active, added });
 
-    const result = await prepareAdditionalFurnitureForEditor(storage, api);
+    const result = await prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage());
 
     expect(api.createDefaultAgentContext).toHaveBeenCalledWith(1);
     expect(api.addFurnitureToDraft).toHaveBeenCalledWith(11, { contextId: 51 });
@@ -579,7 +579,7 @@ describe("Draft layout editing workflow", () => {
     const api = fakeApi({ active });
     vi.mocked(api.addFurnitureToDraft).mockRejectedValueOnce(new Error("no placement"));
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api)).rejects.toThrow("no placement");
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage())).rejects.toThrow("no placement");
 
     expect(readRoom(storage)?.furniture.map((item) => item.id)).toEqual(["bed-1", "desk-1"]);
     expect(readRoom(storage)?.furniture[0].position.x).toBeCloseTo(-0.6);
@@ -597,7 +597,7 @@ describe("Draft layout editing workflow", () => {
     const active = response(11, false, 10, backendFurnitureFromRoom(room));
     const api = fakeApi({ active, added: active });
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api)).resolves.not.toBeNull();
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage())).resolves.not.toBeNull();
 
     expect(api.createDefaultAgentContext).toHaveBeenCalledTimes(1);
     expect(api.addFurnitureToDraft).toHaveBeenCalledWith(11, { contextId: 51 });
@@ -615,7 +615,7 @@ describe("Draft layout editing workflow", () => {
     saveDraftSession(storage, 11, 10);
     const api = fakeApi();
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api))
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage()))
       .rejects.toBeInstanceOf(FurnitureAdditionLimitError);
 
     expect(api.getLayout).not.toHaveBeenCalled();
@@ -635,7 +635,7 @@ describe("Draft layout editing workflow", () => {
     const active = response(11, false, 10, backendFurnitureFromRoom(room));
     const api = fakeApi({ active, added: active });
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api))
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage()))
       .rejects.toBeInstanceOf(FurnitureAdditionLimitError);
     expect(storage.getItem("roomfit:selectedAdditionalFurnitureIds"))
       .toBe(JSON.stringify(EIGHT_ADDITIONAL_FURNITURE));
@@ -644,7 +644,7 @@ describe("Draft layout editing workflow", () => {
       "roomfit:selectedAdditionalFurnitureIds",
       JSON.stringify(EIGHT_ADDITIONAL_FURNITURE.slice(0, 7)),
     );
-    await expect(prepareAdditionalFurnitureForEditor(storage, api)).resolves.not.toBeNull();
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage())).resolves.not.toBeNull();
 
     expect(api.addFurnitureToDraft).toHaveBeenCalledTimes(1);
   });
@@ -660,7 +660,7 @@ describe("Draft layout editing workflow", () => {
       new FurnitureAdditionRequestError("PLACEMENT_REJECTED"),
     );
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api))
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage()))
       .rejects.toMatchObject({ kind: "PLACEMENT_REJECTED" });
 
     expect(storage.getItem("roomfit:selectedAdditionalFurnitureIds")).toBe('["plant"]');
@@ -668,7 +668,7 @@ describe("Draft layout editing workflow", () => {
       .toBe(JSON.stringify(applyBackendFurnitureToLayout(room, active.recommendedFurniture)));
     expect(readActiveLayoutEditingSession(storage)?.activeLayoutId).toBe(11);
 
-    await expect(prepareAdditionalFurnitureForEditor(storage, api)).resolves.not.toBeNull();
+    await expect(prepareAdditionalFurnitureForEditor(storage, api, new MemoryStorage())).resolves.not.toBeNull();
     expect(api.addFurnitureToDraft).toHaveBeenCalledTimes(2);
   });
 

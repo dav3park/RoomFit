@@ -145,6 +145,57 @@ export interface CirculationGrid {
   step: number; radius: number; cols: number; rows: number;
   points: Vector2D[]; floor: Uint8Array;
 }
+interface DoorCells { direct: number[]; swept: number[]; start: Vector2D | null }
+interface GridCache { floorIds: number[]; blocked: WeakMap<Furniture,number[]>; doors: WeakMap<Opening,DoorCells> }
+/** Work that depends only on the grid and one item or door. The recommendation search checks the same ones thousands of times. */
+const gridCaches=new WeakMap<CirculationGrid,GridCache>();
+function gridCache(grid: CirculationGrid): GridCache {
+  let cache=gridCaches.get(grid);
+  if(!cache) {
+    const floorIds:number[]=[];
+    for(let id=0;id<grid.floor.length;id++) if(grid.floor[id]) floorIds.push(id);
+    gridCaches.set(grid,cache={floorIds,blocked:new WeakMap(),doors:new WeakMap()});
+  }
+  return cache;
+}
+/** Floor cells a person cannot stand on because of this item. */
+function blockedCells(room: RoomLayout,grid: CirculationGrid,cache: GridCache,entry: PreparedFurniture): number[] {
+  let cells=cache.blocked.get(entry.item);
+  if(cells) return cells;
+  cells=[];
+  const {step,radius,cols,rows,points,floor}=grid,isNear=createBodyProximityCheck(entry.item,radius);
+  const xs=entry.body.map(p=>p.x),zs=entry.body.map(p=>p.z);
+  // One extra cell on every side keeps rounding from dropping a boundary cell.
+  const minCol=Math.max(0,Math.floor((Math.min(...xs)-radius+room.width/2)/step)-1),maxCol=Math.min(cols-1,Math.floor((Math.max(...xs)+radius+room.width/2)/step)+1);
+  const minRow=Math.max(0,Math.floor((Math.min(...zs)-radius+room.depth/2)/step)-1),maxRow=Math.min(rows-1,Math.floor((Math.max(...zs)+radius+room.depth/2)/step)+1);
+  for(let row=minRow;row<=maxRow;row++) for(let col=minCol;col<=maxCol;col++) {
+    const id=row*cols+col;
+    if(floor[id]&&isNear(points[id])) cells.push(id);
+  }
+  cache.blocked.set(entry.item,cells);
+  return cells;
+}
+/** Floor cells that can serve as the inside of a doorway, nearest first. */
+function doorCells(room: RoomLayout,grid: CirculationGrid,cache: GridCache,door: Opening): DoorCells {
+  let cells=cache.doors.get(door);
+  if(cells) return cells;
+  const {along,inward}=doorFrame(room,door),personRadius=MIN_PASSAGE_WIDTH/2,direct:[number,number][]=[],swept:[number,number][]=[];
+  const start={x:door.position.x+inward.x*personRadius,z:door.position.z+inward.z*personRadius},startInside=demoFloorContains(room,start);
+  const directLateral=Math.max(grid.step/2,door.dimensions.width/2-personRadius);
+  for(const id of cache.floorIds) {
+    const p=grid.points[id],dx=p.x-door.position.x,dz=p.z-door.position.z;
+    const depth=dx*inward.x+dz*inward.z,lateral=Math.abs(dx*along.x+dz*along.z);
+    if(depth<personRadius||depth>.8) continue;
+    if(lateral<=directLateral) direct.push([depth+lateral,id]);
+    // A scanned doorway can fall between grid columns. Connect its exact centre
+    // to the grid with a swept 60 cm corridor instead of widening the doorway.
+    if(startInside&&lateral<=door.dimensions.width/2&&!room.walls.some(wall=>segmentDistance(start,p,wall.start,wall.end)<personRadius-1e-6)) swept.push([depth+lateral,id]);
+  }
+  const nearest=(list:[number,number][])=>list.sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(([,id])=>id);
+  cells={direct:nearest(direct),swept:nearest(swept),start:startInside?start:null};
+  cache.doors.set(door,cells);
+  return cells;
+}
 /** Reuse wall/floor erosion across all proposals for the same room. */
 export function createCirculationGrid(room: RoomLayout, requestedStep?:number): CirculationGrid {
   const step=requestedStep===undefined?Math.max(.15,room.width/100,room.depth/100):Math.max(requestedStep,room.width/200,room.depth/200);
@@ -185,50 +236,31 @@ export function validateCirculation(room: RoomLayout, grid?: CirculationGrid): L
   const {step,radius,cols,rows,points,floor}=grid;
   const entries=room.furniture.filter(item=>item.status!=='deleted').map(prepareFurniture);
   const physical=entries.filter(entry=>placementPolicy(entry.item).installation!=='SUPPORT'&&!(placementPolicy(entry.item).installation==='WALL'&&(placementPolicy(entry.item).mountBottom??0)>=1.9)&&entry.type!=='rug'&&entry.type!=='curtain_blind'&&!entries.some(other=>supported(entry,other)&&['monitor','tv'].includes(entry.type)));
-  const free=new Uint8Array(floor.length), visited=new Uint8Array(free.length);
-  const point=(id:number)=>points[id];
-  let freeCount=0;
-  const nearBody=physical.map(entry=>createBodyProximityCheck(entry.item,radius));
-  for(let id=0;id<free.length;id++) if(floor[id]&&!nearBody.some(isNear=>isNear(points[id]))) {
-    free[id]=1;freeCount++;
-  }
+  const cache=gridCache(grid);
+  const free=floor.slice(), visited=new Uint8Array(free.length);
+  let freeCount=cache.floorIds.length;
+  for(const entry of physical) for(const id of blockedCells(room,grid,cache,entry)) if(free[id]) {free[id]=0;freeCount--;}
   const flood=(start:number,marks:Uint8Array)=>{
     const queue=[start];marks[start]=1;
     for(let head=0;head<queue.length;head++) {
-      const id=queue[head],x=id%cols,z=Math.floor(id/cols);
-      for(const next of [x>0?id-1:-1,x<cols-1?id+1:-1,z>0?id-cols:-1,z<rows-1?id+cols:-1]) {
-        if(next>=0&&free[next]&&!marks[next]) {marks[next]=1;queue.push(next);}
-      }
+      const id=queue[head],x=id%cols;
+      if(x>0&&free[id-1]&&!marks[id-1]) {marks[id-1]=1;queue.push(id-1);}
+      if(x<cols-1&&free[id+1]&&!marks[id+1]) {marks[id+1]=1;queue.push(id+1);}
+      if(id>=cols&&free[id-cols]&&!marks[id-cols]) {marks[id-cols]=1;queue.push(id-cols);}
+      if(id+cols<free.length&&free[id+cols]&&!marks[id+cols]) {marks[id+cols]=1;queue.push(id+cols);}
     }
     return queue;
   };
   const doorStarts=room.doors.map(door=>{
     if(door.dimensions.width<MIN_PASSAGE_WIDTH) return -1;
-    const {along,inward}=doorFrame(room,door);
-    let best=-1,bestDistance=Infinity;
-    for(let id=0;id<free.length;id++) if(free[id]) {
-      const p=point(id),dx=p.x-door.position.x,dz=p.z-door.position.z;
-      const depth=dx*inward.x+dz*inward.z,lateral=Math.abs(dx*along.x+dz*along.z);
-      if(depth<MIN_PASSAGE_WIDTH/2||depth>.8||lateral>Math.max(step/2,door.dimensions.width/2-MIN_PASSAGE_WIDTH/2)) continue;
-      if(depth+lateral<bestDistance) {best=id;bestDistance=depth+lateral;}
-    }
-    // A scanned doorway can fall between grid columns. Connect its exact centre
-    // to the grid with a swept 60 cm corridor instead of widening the doorway.
-    if(best<0) {
-      const personRadius=MIN_PASSAGE_WIDTH/2;
-      const start={x:door.position.x+inward.x*personRadius,z:door.position.z+inward.z*personRadius};
-      if(!demoFloorContains(room,start))return -1;
-      for(let id=0;id<free.length;id++)if(free[id]) {
-        const p=point(id),dx=p.x-door.position.x,dz=p.z-door.position.z;
-        const depth=dx*inward.x+dz*inward.z,lateral=Math.abs(dx*along.x+dz*along.z);
-        if(depth<personRadius||depth>.8||lateral>door.dimensions.width/2||depth+lateral>=bestDistance)continue;
-        if(room.walls.some(wall=>segmentDistance(start,p,wall.start,wall.end)<personRadius-1e-6)
-          ||physical.some(entry=>distanceToBody(start,entry.item)<personRadius-1e-6
-            ||entry.body.some((corner,i)=>segmentDistance(start,p,corner,entry.body[(i+1)%entry.body.length])<personRadius-1e-6)))continue;
-        best=id;bestDistance=depth+lateral;
-      }
-    }
-    return best;
+    const {direct,swept,start}=doorCells(room,grid,cache,door);
+    const nearest=direct.find(id=>free[id]);
+    if(nearest!==undefined) return nearest;
+    if(!start) return -1;
+    const personRadius=MIN_PASSAGE_WIDTH/2;
+    if(physical.some(entry=>distanceToBody(start,entry.item)<personRadius-1e-6)) return -1;
+    return swept.find(id=>free[id]&&!physical.some(entry=>
+      entry.body.some((corner,i)=>segmentDistance(start,points[id],corner,entry.body[(i+1)%entry.body.length])<personRadius-1e-6)))??-1;
   });
   if(doorStarts.length) {
     if(doorStarts.some(id=>id<0)) reasons.push('출입문 앞에 60 cm 통로를 확보하지 못했습니다.');

@@ -5,7 +5,7 @@ import { consultationErrorMessage, consultationFurniture, resolveConsultationPre
 import { getAutomaticColorScheme } from '../config/automaticColorSchemes';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiList, FiBox, FiCheck, FiHome, FiRotateCw, FiTrash2, FiSliders, FiLock, FiUnlock, FiX, FiMessageSquare, FiAlertCircle } from 'react-icons/fi';
+import { FiCornerUpLeft, FiCornerUpRight, FiList, FiBox, FiCheck, FiHome, FiRotateCw, FiTrash2, FiSliders, FiLock, FiUnlock, FiX, FiMessageSquare, FiAlertCircle } from 'react-icons/fi';
 import Button from '../components/ui/Button';
 import DemoFurnitureCard from './DemoFurnitureCard';
 import DemoSceneTools from './DemoSceneTools';
@@ -16,6 +16,7 @@ import { FURNITURE_SELECTION_ITEMS, FURNITURE_SELECTION_CATEGORIES } from '../co
 import { PREFERRED_COLOR_TONE_OPTIONS, type PreferredColorToneId } from '../config/preferredColorTone';
 import {buildDemoValidationReport} from './demoValidation';
 import DemoValidationPanel from './DemoValidationPanel';
+import {emptyHistory,historyShortcut,recordChange,redoChange,undoChange,type LayoutHistory} from './layoutHistory';
 import ConfirmIssuesDialog from './ConfirmIssuesDialog';
 import RecommendationAlternatives from './RecommendationAlternatives';
 import type {RecommendationAlternative} from '../recommendation/alternatives';
@@ -48,6 +49,8 @@ interface WorkspaceService {
   onNext: (room: RoomLayout) => Promise<void>;
   onChooseRoom: (room: RoomLayout) => Promise<void>;
 }
+
+interface LayoutSnapshot { room: RoomLayout; palette: PreferredColorToneId | null }
 
 export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const [room, setRoom] = useState(() => copyDemoRoom(service?.initialRoom ?? readDemoDraft() ?? DEMO_ROOMS[0]));
@@ -83,12 +86,15 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   useEffect(() => { if(recommendations) recommendationResults.current?.focus(); }, [recommendations]);
   useEffect(() => () => {workerRef.current?.terminate();preparationRef.current?.abort();}, []);
   const [candidate, setCandidate] = useState<RoomLayout | null>(null);
-  const [appliedPalette, setAppliedPalette] = useState<PreferredColorToneId | null>(() => service ? resolveRoomLayoutPreferredColorTone(service.initialRoom) : getLayoutAppliedPreferredColorTone(room));
+  const [appliedPalette, setAppliedPaletteState] = useState<PreferredColorToneId | null>(() => service ? resolveRoomLayoutPreferredColorTone(service.initialRoom) : getLayoutAppliedPreferredColorTone(room));
   const [notice, setNotice] = useState(service ? '가구를 끌어 배치하거나 선택해 공간을 편집하세요.' : '샘플 방에서 자유롭게 배치를 편집해 보세요.');
   const [saveError, setSaveError] = useState('');
   // The 3D toolbar renders in a separate root; rapid edits must use the latest layout.
   const latestRoom = useRef(room);
   const moving = useRef(false);
+  const latestPalette = useRef(appliedPalette);
+  const [history, setHistory] = useState<LayoutHistory<LayoutSnapshot>>(emptyHistory);
+  const dragStart = useRef<LayoutSnapshot | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmingIssues, setConfirmingIssues] = useState(false);
   const consultationDraft = useDesignConsultationDraft(() => latestRoom.current, invalidateConsultationRecommendations);
@@ -99,6 +105,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const dragRejection = useRef<string | null>(null);
   const pendingRef = useRef<Furniture | null>(null);
   const [showAllClearance, setShowAllClearance] = useState(false);
+  function setAppliedPalette(next: PreferredColorToneId | null) { latestPalette.current = next; setAppliedPaletteState(next); }
   function cancelPlacement() { pendingRef.current = null; setPending(null); setDraggingProduct(false); }
   useEffect(() => {
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { cancelPlacement(); setSelectedId(null); setNotice('가구 선택과 배치 미리보기를 해제했습니다.'); } };
@@ -125,14 +132,44 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
       setSaveError('자동 저장하지 못했습니다. 현재 편집은 유지됩니다. 브라우저 저장 공간을 확인한 뒤 다시 변경하거나 다음 단계에서 재시도해 주세요.');
     }
   }
-  function changeRoom(next: RoomLayout) {
+  function changeRoom(next: RoomLayout, group: string | null = null) {
+    // A drag records one step when it ends, not one per pointer move.
+    if (!moving.current) { const previous = {room:latestRoom.current,palette:latestPalette.current}; setHistory(value => recordChange(value, previous, group)); }
+    showRoom(next);
+    setNotice('배치를 변경했습니다. 현재 상태는 이 브라우저에 자동 저장됩니다.');
+  }
+  function showRoom(next: RoomLayout) {
     consultationDraft.invalidateAnalysis();
     invalidateRecommendations();
     latestRoom.current = next;
     setRoom(next); setCandidate(null); setConfirmed(false);
     if (!moving.current) persistRoom(next);
-    setNotice('배치를 변경했습니다. 현재 상태는 이 브라우저에 자동 저장됩니다.');
   }
+  function beginMove() { moving.current = true; dragStart.current = {room:latestRoom.current,palette:latestPalette.current}; }
+  function endMove() {
+    moving.current = false;
+    const start = dragStart.current; dragStart.current = null;
+    if (start && start.room !== latestRoom.current) setHistory(value => recordChange(value, start));
+    persistRoom(latestRoom.current);
+  }
+  const historyLocked = busy || !!candidate || !!pending;
+  function stepHistory(direction: 'undo' | 'redo') {
+    if (historyLocked || moving.current) return;
+    const step = (direction === 'undo' ? undoChange : redoChange)(history, {room:latestRoom.current,palette:latestPalette.current});
+    if (!step) return;
+    setHistory(step.history); showRoom(step.value.room); setAppliedPalette(step.value.palette);
+    if (!step.value.room.furniture.some(item => item.id === selectedId)) setSelectedId(null);
+    setNotice(direction === 'undo' ? '마지막 변경을 취소했습니다.' : '취소한 변경을 다시 실행했습니다.');
+  }
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      const direction = historyShortcut(event), target = event.target;
+      if (!direction || confirmingIssues || (target instanceof HTMLElement && target.closest('input:not([type=checkbox]):not([type=range]), textarea, select, [contenteditable=true]'))) return;
+      event.preventDefault(); stepHistory(direction);
+    };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
   function transformSelected(update: (item: Furniture) => Furniture) {
     if (!selected || candidate) return;
     const current = latestRoom.current;
@@ -141,7 +178,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   function move(id: string, position: Vector2D) {
     const current = latestRoom.current;
     if (candidate || current.furniture.some(item => item.id === id && isImmovableFixture(item))) return;
-    changeRoom({ ...current, furniture: current.furniture.map(item => item.id === id ? { ...moveFurnitureInsideRoom(current, item, position), status: 'user_modified' } : item) });
+    changeRoom({ ...current, furniture: current.furniture.map(item => item.id === id ? { ...moveFurnitureInsideRoom(current, item, position), status: 'user_modified' } : item) }, `move:${id}`);
   }
   function rotate(id: string) {
     const current = latestRoom.current;
@@ -179,7 +216,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     cancelPlacement();
     consultationDraft.reset();
     const next = copyDemoRoom(DEMO_ROOMS.find(item => item.id === roomChoice) ?? DEMO_ROOMS[0]);
-    setBaseline(copyDemoRoom(next)); changeRoom(next); setSelectedId(null); setAppliedPalette(null);
+    setBaseline(copyDemoRoom(next)); changeRoom(next); setHistory(emptyHistory()); setSelectedId(null); setAppliedPalette(null);
     setRoomSource(uploadSample ? '불러오기 예시 · 실제 업로드 없음' : '로컬 샘플');
     setNotice('선택한 로컬 샘플을 불러왔습니다. 이전 데모 편집은 초기화되었습니다.');
   }
@@ -226,7 +263,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
         if(alternative) { setAlternatives(found=>[...(found??[]),alternative]); return; }
         if(event.data.searchingAlternatives) { setGenerating(false); setSearchingAlternatives(true); setAlternatives([]); }
         else stopGeneration();
-        if(event.data.alternativesDone) return;
+        if(event.data.alternativesDone) { setNotice('무엇을 바꾸면 되는지 모두 확인했습니다. 추천 메뉴에서 결과를 볼 수 있습니다. 현재 배치는 유지됩니다.'); return; }
         if(event.data.result) {
           const result=event.data.result;
           if(options.constraints){
@@ -407,13 +444,15 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
         </div>
       </aside>}
       <section ref={stage} className="demo-stage" aria-label="3D 배치 작업 영역">
-        <div className="demo-stage-heading"><div><h1>{room.name}</h1><p>{room.width.toFixed(1)} m × {room.depth.toFixed(1)} m · 가구 {displayedRoom.furniture.length}개</p></div><label className="demo-interior"><input type="checkbox" checked={interior} onChange={event => setInterior(event.target.checked)} />벽 투명하게</label></div>
+        <div className="demo-stage-heading"><div><h1>{room.name}</h1><p>{room.width.toFixed(1)} m × {room.depth.toFixed(1)} m · 가구 {displayedRoom.furniture.length}개</p></div><div className="demo-stage-actions"><label className="demo-interior"><input type="checkbox" checked={interior} onChange={event => setInterior(event.target.checked)} />벽 투명하게</label>
+          <button type="button" className="demo-history-button" aria-label="실행 취소" title="실행 취소 (⌘/Ctrl+Z)" disabled={historyLocked || !history.past.length} onClick={() => stepHistory('undo')}><FiCornerUpLeft aria-hidden="true" /></button>
+          <button type="button" className="demo-history-button" aria-label="다시 실행" title="다시 실행 (⌘/Ctrl+Shift+Z)" disabled={historyLocked || !history.future.length} onClick={() => stepHistory('redo')}><FiCornerUpRight aria-hidden="true" /></button></div></div>
         <div className="demo-stage-state"><span>{candidate ? '추천 미리보기 · 미적용' : '직접 편집'}</span><span>{roomSource}</span></div>
         <div className="demo-viewer" tabIndex={0} aria-label="가구 직접 이동: 선택 후 방향키 또는 드래그" onKeyDown={event => {
           const direction=({ArrowLeft:{x:-.1,z:0},ArrowRight:{x:.1,z:0},ArrowUp:{x:0,z:-.1},ArrowDown:{x:0,z:.1}} as Record<string,Vector2D>)[event.key];
           if (busy || !direction || !editing || event.target!==event.currentTarget) return;
           event.preventDefault(); const position={x:editing.position.x+direction.x,z:editing.position.z+direction.z}; if(pending) pointPlacement(position);else move(editing.id,position);
-        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={() => { moving.current = true; }} onEndMoveFurniture={() => { moving.current = false; persistRoom(latestRoom.current); }} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><DemoSceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
+        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={beginMove} onEndMoveFurniture={endMove} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><DemoSceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
         <div className="demo-clearance-controls"><label><input type="checkbox" checked={showAllClearance} onChange={event => setShowAllClearance(event.target.checked)} />가구 사용 여유 공간 전체 표시</label><span><i className="demo-blue" />여유 확보 <i className="demo-orange" />접근 주의 <i className="demo-red" />충돌·개폐 침범</span></div>
         <p className="demo-clearance-note">파랑: 침범 없음 · 주황: 권장 접근 공간 침범 · 빨강: 본체 충돌·경계 이탈 또는 개폐 공간 침범. 옷장은 가로의 ½, 서랍장은 기존 전면 여유 값으로 근사합니다. 문은 문 폭을 반지름으로 안쪽 90° 열림을 가정합니다. 상품별 개폐 방식·경첩·서랍 인출량은 미확인입니다.</p>
 

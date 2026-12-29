@@ -320,3 +320,8 @@
 .recommendation-alternatives-search { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .recommendation-chosen { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .recommendation-chosen .demo-outline { flex: none; }
+
+.demo-stage-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.demo-stage-actions .demo-interior { padding-top: 0; margin-right: 4px; }
+.demo-history-button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #e5e5e5; border-radius: 999px; background: white; font-size: 18px; }
+.demo-history-button:hover:not(:disabled) { border-color: #111111; }

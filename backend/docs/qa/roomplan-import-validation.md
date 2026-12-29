@@ -1,51 +1,40 @@
 # RoomPlan scan import policy
 
-## Reproduction and original failure
+## Principle
 
-The instruction described a 3.39m × 3.42m scan with an east wall at 3.36m,
-zero-thickness walls, near-wall furniture, and an existing chair/storage
-overlap. The raw JSON was not included with the attachment, so
-`RoomPlanImportControllerTest` recreates those measurements without a
-thumbnail. Before this change the first failure was
-`RoomService.validateFurnitureWithinRoom → FurnitureBoundary.isInside`, which
-returned `400 INVALID_FURNITURE_POSITION`. Upload did not perform collision,
-opening, or path validation before that boundary failure.
+An upload records how the furniture stands in the room today. `POST /api/rooms/upload`
+never moves, rotates or drops scanned furniture; problems are only flagged. The user
+decides in the editor whether to change anything.
 
-## Final upload-only policy
+Until this policy the server searched for a "safe" position and could drop furniture. On two
+real studio scans it moved five items each (typically 3-7 cm, and in one room a stove by 68 cm).
 
-`RoomPlanImportValidator` applies only to `POST /api/rooms/upload`. It never
-changes the normal AI recommendation, feedback, Draft, direct-edit, or confirm
-validators.
+## What is checked
 
-Each imported `EXISTING` furniture item is processed in request order. Earlier
-strict-safe items are fixed. For the next item, the deterministic finite search
-tries its original position, its strict interior clamp, a bounded 0.10m local
-spiral (radius 1–8), then a bounded whole-room grid. Original rotation is tried
-first; only then are 0/90/180/270 alternatives considered. Every candidate is
-checked by the existing strict collision, boundary, door/window, and path
-validator. The cap is `MAX_CANDIDATE_SEARCHES=4000` per rotation.
+`RoomPlanImportValidator` rejects only unusable data: non-finite numbers, negative wall sizes,
+duplicate IDs. `RoomService` rejects unsupported types and non-positive sizes as before.
 
-No size/type/id/dimension is changed. If no rotation and position can fit, the
-single furniture is omitted from the active Room and reported as
-`FURNITURE_UNPLACED`; the Room still uploads. Non-finite data, non-positive
-Room dimensions, invalid IDs, and unsupported types remain rejected.
+| Code | Meaning |
+| --- | --- |
+| `FURNITURE_OVERLAP` | The body overlaps another item. One warning per item. |
+| `FURNITURE_OUT_OF_BOUNDS` | The body crosses a wall face by more than 2 cm (scan coordinates are rounded to 1 cm). |
+| `ROOM_WALL_DIMENSION_NORMALIZED` | A wall endpoint differs slightly from `room.width`/`depth`; both are kept. |
+| `ZERO_WALL_THICKNESS_ACCEPTED` | RoomPlan reports walls as surfaces; thickness 0 is kept. |
 
-The canonical boundary remains `room.width`/`room.depth`; wall endpoints are
-preserved scan geometry. A small mismatch is reported as
-`ROOM_WALL_DIMENSION_NORMALIZED`. Explicit zero wall thickness is also
-preserved (it is not overwritten by a default) and reported as
-`ZERO_WALL_THICKNESS_ACCEPTED`.
+Built-in fixtures are never flagged. A stove on a base cabinet or sink, and a chair under a desk,
+are not overlaps. `originalPosition` holds the scanned position; the `normalized*` fields are null.
 
-## Response and strict lifecycle
+Rooms uploaded earlier can still hold `FURNITURE_REPOSITIONED`, `FURNITURE_ROTATED_AND_REPOSITIONED`
+and `FURNITURE_UNPLACED`. Do not delete them: they are the only record of the scanned positions.
 
-`RoomResponse` has additive `importStatus` (`ACCEPTED` or
-`ACCEPTED_WITH_WARNINGS`) and `importWarnings`. Warning data includes code,
-entity/furniture ID, type, original/normalized position and rotation, movement
-meters, and message. Current placement codes are `FURNITURE_REPOSITIONED`,
-`FURNITURE_ROTATED_AND_REPOSITIONED`, and `FURNITURE_UNPLACED`.
+## Working with a room that has flagged furniture
 
-There is no baseline exception persisted after upload. Stored active furniture
-already passes strict validation, so recommendation, feedback, add furniture,
-direct move/rotate, Draft, and confirm continue to use the unchanged strict
-policy. Client UUID ownership is unchanged; header-less RoomPlan uploads stay
-in legacy scope until RoomPlan and Web share the same UUID.
+- `PUT /api/rooms/{id}/layout` and `PUT /api/layouts/{id}` accept furniture outside the room
+  only while it stays exactly where it was stored. A new position must be inside.
+- The web recommendation engine does not blame a proposal for problems between items it was told
+  to keep in place, but new or moved furniture is still checked against all of them.
+
+## Response
+
+`RoomResponse` has `importStatus` (`ACCEPTED` or `ACCEPTED_WITH_WARNINGS`) and `importWarnings`.
+Client UUID ownership is unchanged; header-less RoomPlan uploads stay in legacy scope.

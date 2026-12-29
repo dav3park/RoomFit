@@ -3,6 +3,8 @@ import { getProductionFurnitureVisualFootprint } from "../furniture/variants/pro
 import type { Furniture, Opening, RoomLayout, Size3D, Vector2D, WallSegment } from "../../types";
 
 export const WALL_CLEARANCE_METERS = 0.02;
+/** Scans are rounded to 1 cm, so furniture against a wall can cross its face slightly. Same as the backend. */
+export const WALL_TOLERANCE_METERS = 0.02;
 export const DEFAULT_WALL_THICKNESS_METERS = 0.12;
 export const BOUNDARY_EPSILON = 1e-9;
 
@@ -74,21 +76,34 @@ export function calculateRotatedFootprint(
   };
 }
 
-export function calculateRoomUsableBounds(room: RoomBounds): RoomUsableBounds | null {
+/** How far the wall reaches into the room from its start/end line. */
+export function wallInnerDepth(wall: Pick<WallSegment, "thickness" | "lineIsInnerFace"> | undefined): number {
+  if (wall?.lineIsInnerFace) return 0;
+  return (wall?.thickness || DEFAULT_WALL_THICKNESS_METERS) / 2;
+}
+
+export function calculateRoomUsableBounds(
+  room: RoomBounds,
+  wallClearance = WALL_CLEARANCE_METERS,
+): RoomUsableBounds | null {
   if (!hasFiniteRoom(room)) {
     return null;
   }
 
   const insets = wallInteriorInsets(room);
   const usable = {
-    minX: -room.width / 2 + insets.left + WALL_CLEARANCE_METERS,
-    maxX: room.width / 2 - insets.right - WALL_CLEARANCE_METERS,
-    minZ: -room.depth / 2 + insets.top + WALL_CLEARANCE_METERS,
-    maxZ: room.depth / 2 - insets.bottom - WALL_CLEARANCE_METERS,
+    minX: -room.width / 2 + insets.left + wallClearance,
+    maxX: room.width / 2 - insets.right - wallClearance,
+    minZ: -room.depth / 2 + insets.top + wallClearance,
+    maxZ: room.depth / 2 - insets.bottom - wallClearance,
   };
   return usable.maxX >= usable.minX && usable.maxZ >= usable.minZ ? usable : null;
 }
 
+/**
+ * Whether the footprint is within the wall faces, give or take WALL_TOLERANCE_METERS: scanned furniture stands
+ * right against them. The clamp below still leaves WALL_CLEARANCE_METERS for positions the app chooses.
+ */
 export function isFurnitureInsideRoom(
   room: RoomBounds,
   dimensions: Pick<Size3D, "width" | "depth">,
@@ -99,7 +114,7 @@ export function isFurnitureInsideRoom(
   if (!hasFinitePosition(position)) {
     return false;
   }
-  const usable = calculateRoomUsableBounds(room);
+  const usable = calculateRoomUsableBounds(room, -WALL_TOLERANCE_METERS);
   if (!usable) {
     return false;
   }
@@ -256,13 +271,10 @@ function wallInteriorInsets(room: RoomBounds) {
     if (!side) {
       continue;
     }
-    const thickness = wall.thickness && wall.thickness > 0
-      ? wall.thickness
-      : DEFAULT_WALL_THICKNESS_METERS;
     const centerX = (wall.start.x + wall.end.x) / 2;
     const centerZ = (wall.start.z + wall.end.z) / 2;
     const centerOffset = boundaryCenterOffset(side, centerX, centerZ, room.width, room.depth);
-    insets[side] = Math.max(insets[side], Math.max(0, centerOffset + thickness / 2));
+    insets[side] = Math.max(insets[side], Math.max(0, centerOffset + wallInnerDepth(wall)));
   }
   return insets;
 }

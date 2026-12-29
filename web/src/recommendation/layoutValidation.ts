@@ -43,11 +43,12 @@ function supported(a: PreparedFurniture, b: PreparedFurniture) {
 export function createPlacementCheck(room: RoomLayout, installationScope?: readonly Furniture[]) {
   const swings=room.doors.map(door=>demoDoorSwing(room,door)).filter(points=>points.length>2);
   return (entry: PreparedFurniture, placed: readonly PreparedFurniture[]): boolean => {
-    const item=entry.item,fixed=isImmovableFixture(item);
+    const item=entry.item,fixed=isFixtureFurniture(item);
     const installations=resolveFurnitureInstallations(room,installationScope??[...placed.map(other=>other.item),item]);
-    if(!installations.get(item.id)?.valid)return false;
-    if (Object.values(item.dimensions).some(value=>!Number.isFinite(value)||value<=0) || item.dimensions.height>(room.height ?? 3)) return false;
-    // Existing built-ins are room context; new furniture still respects their bodies and usable paths.
+    if(!fixed&&!installations.get(item.id)?.valid)return false;
+    if (Object.values(item.dimensions).some(value=>!Number.isFinite(value)||value<=0) || (!fixed&&item.dimensions.height>(room.height ?? 3))) return false;
+    // Scanned built-ins and appliances are room context and stay where they were found, even if the scan has them
+    // overlapping or slightly outside. New furniture still respects their bodies and usable paths.
     if(!fixed){
       if(entry.type==='curtain_blind'){
         if(!windowFurnitureInsideRoom(room,item))return false;
@@ -58,13 +59,13 @@ export function createPlacementCheck(room: RoomLayout, installationScope?: reado
         ||crossesRoomWall(room,zone)||swings.some(swing=>obbOverlap(swing,zone)))) return false;
     }
     for(const other of placed) {
-      if(isImmovableFixture(item)&&isImmovableFixture(other.item))continue;
+      if(fixed&&isFixtureFurniture(other.item))continue;
       if(entry.type==='rug'||other.type==='rug') continue;
       const a=installations.get(item.id)!,b=installations.get(other.item.id)!;
       if(a.minY>=b.maxY-1e-6||b.minY>=a.maxY-1e-6)continue;
       const exempt=supported(entry,other)||supported(other,entry)||supportFor(item,[other.item])?.id===other.item.id||supportFor(other.item,[item])?.id===item.id;
       if(!exempt&&obbOverlap(entry.body,other.body)) return false;
-      if(!fixed&&entry.openings.some(zone=>obbOverlap(zone,other.body))||!isImmovableFixture(other.item)&&other.openings.some(zone=>obbOverlap(zone,entry.body))) return false;
+      if(!isImmovableFixture(item)&&entry.openings.some(zone=>obbOverlap(zone,other.body))||!isImmovableFixture(other.item)&&other.openings.some(zone=>obbOverlap(zone,entry.body))) return false;
     }
     return true;
   };
@@ -198,6 +199,10 @@ function doorCells(room: RoomLayout,grid: CirculationGrid,cache: GridCache,door:
 }
 /** Reuse wall/floor erosion across all proposals for the same room. */
 export function createCirculationGrid(room: RoomLayout, requestedStep?:number): CirculationGrid {
+  // The grid is conservative by up to one cell on each side of a passage. Next to a scanned kitchen that margin decides
+  // whether anything fits, so use the finest grid there instead of letting a few centimetres in the scan pick it.
+  // The person radius remains 30 cm; fixed appliances are never moved to create a path.
+  if(requestedStep===undefined&&room.furniture.some(item=>item.status!=='deleted'&&isFixtureFurniture(item))) return createCirculationGrid(room,.025);
   const step=requestedStep===undefined?Math.max(.15,room.width/100,room.depth/100):Math.max(requestedStep,room.width/200,room.depth/200);
   const radius=MIN_PASSAGE_WIDTH/2+step/Math.SQRT2;
   const cols=Math.ceil(room.width/step),rows=Math.ceil(room.depth/step),floor=new Uint8Array(cols*rows);
@@ -208,22 +213,7 @@ export function createCirculationGrid(room: RoomLayout, requestedStep?:number): 
     if(demoFloorContains(room,p)&&directions.every(d=>demoFloorContains(room,{x:p.x+d.x,z:p.z+d.z}))
       &&room.walls.every(wall=>pointSegmentDistance(p,wall.start,wall.end)>=radius)) floor[id]=1;
   }
-  const grid:CirculationGrid={step,radius,cols,rows,points,floor};
-  const fixtures=room.furniture.filter(item=>item.status!=='deleted'&&isFixtureFurniture(item));
-  // Refine only when the existing scan is disconnected at coarse resolution.
-  // The person radius remains 30 cm; fixed appliances are never moved to create a path.
-  if(requestedStep===undefined&&fixtures.length) {
-    const baseline={...room,furniture:fixtures};
-    if(!validateCirculation(baseline,grid).valid) {
-      let refined=grid;
-      for(const precision of [.05,.025]) {
-        refined=createCirculationGrid(room,precision);
-        if(validateCirculation(baseline,refined).valid)break;
-      }
-      return refined;
-    }
-  }
-  return grid;
+  return {step,radius,cols,rows,points,floor};
 }
 /** Conservative person-radius grid, flood-filled from the entrance. */
 export function validateCirculation(room: RoomLayout, grid?: CirculationGrid): LayoutValidation {
@@ -298,22 +288,29 @@ export function validateCirculation(room: RoomLayout, grid?: CirculationGrid): L
   if(!freeCount) reasons.push('60 cm 통로를 확보할 수 있는 공간이 없습니다.');
   return {valid:reasons.length===0,reasons,warnings,freeArea:freeCount*step*step,reachableCount};
 }
-export function validateRecommendationLayout(room: RoomLayout, grid?: CirculationGrid): LayoutValidation {
+/** Walkway problems the scanned fixtures and appliances already cause on their own. A recommendation cannot solve them. */
+export function existingCirculationReasons(room: RoomLayout, grid?: CirculationGrid): ReadonlySet<string> {
+  const fixtures=room.furniture.filter(item=>item.status!=='deleted'&&isFixtureFurniture(item));
+  return new Set(fixtures.length?validateCirculation({...room,furniture:fixtures},grid).reasons:[]);
+}
+export function validateRecommendationLayout(room: RoomLayout, grid?: CirculationGrid, existing=existingCirculationReasons(room,grid)): LayoutValidation {
   const check=createPlacementCheck(room,room.furniture),placed:PreparedFurniture[]=[],reasons:string[]=[];
   const installations=resolveFurnitureInstallations(room,room.furniture);
   for(const item of room.furniture.filter(item=>item.status!=='deleted')) {
-    const installation=installations.get(item.id);if(!installation?.valid)reasons.push(`${item.name}: ${installation?.reason??'설치 조건을 확인해 주세요.'}`);
+    const installation=installations.get(item.id);if(!installation?.valid&&!isFixtureFurniture(item))reasons.push(`${item.name}: ${installation?.reason??'설치 조건을 확인해 주세요.'}`);
     const entry=prepareFurniture(item);
-    if(!isImmovableFixture(item))for (const window of blockedWindows(room,entry)) reasons.push(`${item.name}: ${window.label} 앞의 채광 공간을 가립니다.`);
+    if(!isFixtureFurniture(item))for (const window of blockedWindows(room,entry)) reasons.push(`${item.name}: ${window.label} 앞의 채광 공간을 가립니다.`);
     if(!check(entry,placed)) reasons.push(`${item.name}: 본체 충돌·경계·문 또는 수납 개폐 공간을 확인해 주세요.`);
     placed.push(entry);
   }
   const highlights=demoOverlapHighlights(room);
-  if(highlights.doors.size) reasons.push('문이 열리는 공간을 가구가 막고 있습니다.');
+  const fixtureIds=new Set(room.furniture.filter(isFixtureFurniture).map(item=>item.id));
+  if(highlights.findings.some(finding=>finding.type==='DOOR_CLEARANCE'&&!fixtureIds.has(finding.furnitureId))) reasons.push('문이 열리는 공간을 가구가 막고 있습니다.');
   const circulation=validateCirculation(room,grid);
-  const warnings=[...circulation.warnings];
+  const already=circulation.reasons.filter(reason=>existing.has(reason)),added=circulation.reasons.filter(reason=>!existing.has(reason));
+  const warnings=[...circulation.warnings,...already.map(reason=>`원래 설비·가전 배치 때문에 남는 문제 · ${reason}`)];
   if(room.windows.some(window=>window.sillHeight==null)) warnings.push('창턱 높이가 없는 창은 화면의 추정 높이를 사용했습니다. 창문 개폐 방식은 미확인입니다.');
   if(room.doors.some(door=>demoDoorSwing(room,door).length<3)) warnings.push('문과 벽의 연결 정보가 부족해 일부 문 개폐 영역을 확인하지 못했습니다.');
   if([...highlights.status.values()].includes('warning')) warnings.push('일부 권장 접근 공간은 주의가 필요합니다.');
-  return {...circulation,valid:reasons.length===0&&circulation.valid,reasons:[...reasons,...circulation.reasons],warnings};
+  return {...circulation,valid:reasons.length===0&&added.length===0,reasons:[...reasons,...added],warnings};
 }

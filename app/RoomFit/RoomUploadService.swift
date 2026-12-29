@@ -72,15 +72,17 @@ struct ErrorPayload: Decodable {
 struct RoomUploadResponse: Decodable {
     let roomId: Int
     let name: String?
-    /// 백엔드 RoomImportStatus: "ACCEPTED" 또는 "ACCEPTED_WITH_WARNINGS" —
-    /// 둘 다 업로드 성공이다. 값 자체(문자열)만 사용하고, 개별 warning의 좌표나
-    /// 원본 메시지(importWarnings)는 사용자에게 그대로 보여주지 않으므로 이 타입은
-    /// 아예 디코딩하지 않는다.
-    let importStatus: String?
+    /// importStatus는 벽 두께가 0이라는 안내만 있어도 "ACCEPTED_WITH_WARNINGS"가 되므로 쓰지 않고,
+    /// 사용자가 확인할 가구가 있는지 코드로만 판단한다. 좌표·메시지는 보여주지 않으므로 디코딩하지 않는다.
+    let importWarnings: [RoomImportWarning]?
 
     var hadWarnings: Bool {
-        importStatus == "ACCEPTED_WITH_WARNINGS"
+        (importWarnings ?? []).contains { ["FURNITURE_OVERLAP", "FURNITURE_OUT_OF_BOUNDS"].contains($0.code) }
     }
+}
+
+struct RoomImportWarning: Decodable {
+    let code: String
 }
 
 enum RoomUploadError: LocalizedError {

@@ -840,7 +840,9 @@ public class LayoutService {
         FurnitureBoundary.Footprint footprint = FurnitureBoundary.footprint(
                 furniture.getWidth(), furniture.getDepth(), override.getRotation(), furniture.getVariantId());
         Position position = new Position(override.getPosition().getX(), override.getPosition().getZ());
-        if (!FurnitureBoundary.isInside(room, position, footprint)) {
+        // 원래부터 방을 벗어나 있던 가구는 그대로 두는 한 저장을 막지 않는다.
+        if (!FurnitureBoundary.isInside(room, position, footprint)
+                && !FurnitureBoundary.samePlace(furniture, position, override.getRotation())) {
             throw new CustomException(ErrorCode.INVALID_FURNITURE_POSITION);
         }
     }

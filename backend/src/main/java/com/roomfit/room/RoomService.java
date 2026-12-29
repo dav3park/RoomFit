@@ -90,7 +90,7 @@ public class RoomService {
                 unit, walls, openings, furniture, RoomSource.ROOMPLAN, LocalDateTime.now(),
                 scope.enabled() ? scope.id() : null);
         validateUniqueIds(room);
-        roomPlanImportValidator.validateAndNormalize(room);
+        roomPlanImportValidator.validateAndFlag(room);
 
         return RoomResponse.from(roomRepository.save(room));
     }
@@ -98,7 +98,7 @@ public class RoomService {
     // manage-furniture 단계(아직 Layout이 생성되기 전)의 가구 추가/이동/삭제/
     // 회전을 통째로 반영한다. 기존 PUT /{roomId}/furniture는 상태 변경만
     // 다루므로(그 문서에 명시된 경계를 지키기 위해) 별도 엔드포인트로 추가함 —
-    // uploadRoom과 동일한 검증(toFurniture, validateFurnitureWithinRoom)을 재사용.
+    // uploadRoom과 동일한 검증(toFurniture)에 방 범위 검사를 더한다.
     public RoomResponse replaceFurniture(Long roomId, List<RoomUploadRequest.FurnitureData> furnitureData) {
         Room room = roomAccessService.findWritableRoom(roomId);
         List<Furniture> furniture = nullToEmpty(furnitureData).stream()
@@ -106,8 +106,8 @@ public class RoomService {
                 .map(item -> toFurniture(item, UploadDimensionConvention.OWN_SIZE))
                 .toList();
 
+        validateFurnitureWithinRoom(room, furniture);
         room.setFurniture(furniture);
-        validateFurnitureWithinRoom(room);
         roomRepository.save(room);
         return RoomResponse.from(room);
     }
@@ -263,9 +263,13 @@ public class RoomService {
         }
     }
 
-    private void validateFurnitureWithinRoom(Room room) {
-        for (Furniture furniture : room.getFurniture()) {
-            if (!FurnitureBoundary.isInside(room, furniture)) {
+    /** 새로 옮긴 자리는 방 안이어야 한다. 스캔할 때부터 벗어나 있던 가구는 그대로 두는 한 저장을 막지 않는다. */
+    private void validateFurnitureWithinRoom(Room room, List<Furniture> next) {
+        Map<String, Furniture> stored = room.getFurniture().stream()
+                .collect(Collectors.toMap(Furniture::getId, item -> item, (first, second) -> first));
+        for (Furniture furniture : next) {
+            if (!FurnitureBoundary.isInside(room, furniture)
+                    && !FurnitureBoundary.samePlace(stored.get(furniture.getId()), furniture)) {
                 throw new CustomException(ErrorCode.INVALID_FURNITURE_POSITION);
             }
         }

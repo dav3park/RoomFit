@@ -4,10 +4,6 @@ import { apiClient } from "./client";
 import type { Furniture, FurnitureCategory, FurnitureStatus, Opening, RoomLayout, Vector2D, WallSegment } from "../types";
 import { normalizeCanonicalFurnitureType } from "../config/canonicalFurnitureType";
 import { FIXTURE_LABELS, isImmovableFixture, normalizeFixtureType } from "../config/fixtureType";
-import {
-  clampFurniturePositionToRoom,
-  resolveFurnitureLocalFootprint,
-} from "../components/room/furnitureBoundary";
 
 export interface SampleRoomApiItem {
   roomId: number;
@@ -307,7 +303,7 @@ export function toRoomUploadRequest(room: RoomLayout): RoomUploadApiRequest {
       start: { x: wall.start.x + halfWidth, z: wall.start.z + halfDepth },
       end: { x: wall.end.x + halfWidth, z: wall.end.z + halfDepth },
       height: wall.height ?? room.height ?? 2.4,
-      thickness: wall.thickness ?? 0.12,
+      thickness: wall.lineIsInnerFace ? 0 : wall.thickness ?? 0.12,
     })),
     openings: [
       ...room.doors.map((opening) => toRoomUploadOpening(room, opening, "door")),
@@ -504,7 +500,7 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
     walls,
     doors: toOpenings(item.openings, "door", "현관", width, depth, walls, scannedWalls),
     windows: toOpenings(item.openings, "window", "창문", width, depth, walls, scannedWalls),
-    furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth, walls)),
+    furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth)),
   };
 }
 
@@ -548,6 +544,7 @@ function toWallSegment(
     end: { x: wall.end.x - roomWidth / 2, z: wall.end.z - roomDepth / 2 },
     height: wall.height || 2.4,
     thickness: wall.thickness || 0.12,
+    ...(wall.thickness > 0 ? {} : { lineIsInnerFace: true }),
     material: {
       color: "#f6f3ee",
       roughness: 0.82,
@@ -767,7 +764,6 @@ function toFurniture(
   item: SampleRoomApiItem["furniture"][number],
   roomWidth: number,
   roomDepth: number,
-  walls: WallSegment[],
 ): Furniture {
   const normalizedItem = normalizeBackendFurnitureApiItem(item);
   const category = toFurnitureCategory(normalizedItem.type);
@@ -783,10 +779,10 @@ function toFurniture(
   const collectorAppearance = collectorAppearanceById[normalizedItem.id.replace(/^studio-/, "collector-")];
   const color = collectorAppearance?.color ?? colorByCategory(category);
   const rotationY = normalizeRotation(item.rotation);
-  const rawPosition = { x: item.position.x - roomWidth / 2, z: item.position.z - roomDepth / 2 };
 
   const wallMounted = item.mount === "WALL" && typeof item.elevation === "number" && Number.isFinite(item.elevation);
-  const furniture: Furniture = {
+  // 스캔·저장된 위치를 그대로 보여준다. 겹치거나 방을 벗어난 가구는 옮기지 않고 편집 화면에서 표시만 한다.
+  return {
     id: normalizedItem.id,
     name: normalizedItem.label || (fixtureType ? FIXTURE_LABELS[fixtureType] : normalizedItem.type),
     category,
@@ -800,7 +796,7 @@ function toFurniture(
       depth: item.depth,
       height: item.height,
     },
-    position: rawPosition,
+    position: { x: item.position.x - roomWidth / 2, z: item.position.z - roomDepth / 2 },
     rotationY,
     color,
     material: collectorAppearance?.material ?? {
@@ -816,16 +812,6 @@ function toFurniture(
     ...(fixtureType ? { recommendationLocked: true } : {}),
     ...(wallMounted ? { mount: "WALL" as const, elevation: item.elevation as number } : {}),
   };
-  // 붙박이 설비는 스캔 위치가 사실이라 화면 쪽에서 다시 clamp하지 않는다.
-  if (immovable) return furniture;
-  const position = clampFurniturePositionToRoom(
-    { width: roomWidth, depth: roomDepth, walls },
-    furniture.dimensions,
-    rawPosition,
-    rotationY,
-    resolveFurnitureLocalFootprint(furniture),
-  );
-  return position ? { ...furniture, position } : furniture;
 }
 
 function toFurnitureCategory(type: string): FurnitureCategory {
@@ -955,6 +941,6 @@ export function applyBackendFurnitureToLayout(
   return {
     ...layout,
     furniture: normalizeBackendFurnitureApiItems(furniture)
-      .map((item) => toFurniture(item, layout.width, layout.depth, layout.walls)),
+      .map((item) => toFurniture(item, layout.width, layout.depth)),
   };
 }

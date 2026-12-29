@@ -12,6 +12,8 @@ import java.util.Optional;
 public final class FurnitureBoundary {
 
     public static final double WALL_CLEARANCE_METERS = 0.02;
+    /** 스캔 좌표는 1cm 단위로 반올림되어 벽에 붙은 가구가 벽 면을 조금 넘을 수 있다. 여기까지는 방 안으로 본다. */
+    public static final double WALL_TOLERANCE_METERS = 0.02;
     public static final double DEFAULT_WALL_THICKNESS_METERS = 0.12;
     public static final double EPSILON = 1.0e-9;
     private static final double RIGHT_ANGLE_TOLERANCE_DEGREES = 1.0e-4;
@@ -68,6 +70,29 @@ public final class FurnitureBoundary {
                 variantId == null ? FootprintSource.LEGACY_NOMINAL : FootprintSource.UNKNOWN_VARIANT_NOMINAL);
     }
 
+    /** 웹이 좌표를 방 중심 기준으로 바꿨다가 되돌리며 생기는 오차까지는 같은 자리로 본다. */
+    private static final double SAME_PLACE_TOLERANCE = 1.0e-6;
+
+    public static boolean samePlace(Furniture before, Furniture after) {
+        return before != null
+                && Math.abs(before.getWidth() - after.getWidth()) <= SAME_PLACE_TOLERANCE
+                && Math.abs(before.getDepth() - after.getDepth()) <= SAME_PLACE_TOLERANCE
+                && samePlace(before, after.getPosition(), after.getRotation());
+    }
+
+    public static boolean samePlace(Furniture before, Position position, double rotation) {
+        double turn = Math.abs(normalizeDegrees(before.getRotation()) - normalizeDegrees(rotation));
+        return finitePosition(before.getPosition()) && finitePosition(position)
+                && Math.abs(before.getPosition().getX() - position.getX()) <= SAME_PLACE_TOLERANCE
+                && Math.abs(before.getPosition().getZ() - position.getZ()) <= SAME_PLACE_TOLERANCE
+                && Math.min(turn, 360 - turn) <= SAME_PLACE_TOLERANCE;
+    }
+
+    /**
+     * Whether the footprint is within the wall faces, give or take {@link #WALL_TOLERANCE_METERS}: scanned
+     * furniture stands right against them. {@link #clamp} still leaves {@link #WALL_CLEARANCE_METERS} for
+     * positions we choose.
+     */
     public static boolean isInside(Room room, Furniture furniture) {
         return isInside(room, furniture.getPosition(), footprint(furniture));
     }
@@ -85,13 +110,13 @@ public final class FurnitureBoundary {
         }
         Optional<List<Position>> polygon = orderedPolygon(room);
         if (polygon.isPresent()) {
-            return isInsidePolygon(room, polygon.get(), center, footprint);
+            return isInsidePolygon(room, polygon.get(), center, footprint, -WALL_TOLERANCE_METERS);
         }
         return isInsideRectangle(room, center, footprint);
     }
 
     private static boolean isInsideRectangle(Room room, Position center, Footprint footprint) {
-        Optional<UsableBounds> usable = usableBoundsRectangle(room);
+        Optional<UsableBounds> usable = usableBoundsRectangle(room, -WALL_TOLERANCE_METERS);
         if (usable.isEmpty()) {
             return false;
         }
@@ -104,16 +129,22 @@ public final class FurnitureBoundary {
         });
     }
 
-    private static boolean isInsidePolygon(Room room, List<Position> polygon, Position center, Footprint footprint) {
+    private static boolean isInsidePolygon(Room room, List<Position> polygon, Position center, Footprint footprint,
+                                           double wallClearance) {
         List<Wall> walls = room.getWalls();
         for (Offset corner : footprint.corners()) {
             double x = center.getX() + corner.x();
             double z = center.getZ() + corner.z();
             if (!pointInPolygon(x, z, polygon)) {
-                return false;
+                // Only a negative clearance (a tolerance) lets a corner be past the wall face.
+                if (walls.stream().noneMatch(wall -> distanceToWallSegment(x, z, wall)
+                        <= -wallClearance - wall.getThickness() / 2.0 + EPSILON)) {
+                    return false;
+                }
+                continue;
             }
             for (Wall wall : walls) {
-                double clearance = wall.getThickness() / 2.0 + WALL_CLEARANCE_METERS;
+                double clearance = wall.getThickness() / 2.0 + wallClearance;
                 if (distanceToWallSegment(x, z, wall) < clearance - EPSILON) {
                     return false;
                 }
@@ -138,7 +169,7 @@ public final class FurnitureBoundary {
     }
 
     private static Optional<Position> clampToRectangle(Room room, Position proposed, Footprint footprint) {
-        Optional<UsableBounds> usable = usableBoundsRectangle(room);
+        Optional<UsableBounds> usable = usableBoundsRectangle(room, WALL_CLEARANCE_METERS);
         if (usable.isEmpty()) {
             return Optional.empty();
         }
@@ -165,7 +196,7 @@ public final class FurnitureBoundary {
     // `POLYGON_CLAMP_MAX_STEPS_PER_AXIS` per axis so a pathologically large
     // scanned room can't turn one clamp call into an unbounded scan.
     private static Optional<Position> clampToPolygon(Room room, List<Position> polygon, Position proposed, Footprint footprint) {
-        if (isInsidePolygon(room, polygon, proposed, footprint)) {
+        if (isInsidePolygon(room, polygon, proposed, footprint, WALL_CLEARANCE_METERS)) {
             return Optional.of(proposed);
         }
 
@@ -190,7 +221,7 @@ public final class FurnitureBoundary {
             for (int iz = 0; iz < stepsZ; iz++) {
                 double z = Math.min(maxZ, minZ + iz * POLYGON_CLAMP_STEP_METERS);
                 Position candidate = new Position(x, z);
-                if (!isInsidePolygon(room, polygon, candidate, footprint)) {
+                if (!isInsidePolygon(room, polygon, candidate, footprint, WALL_CLEARANCE_METERS)) {
                     continue;
                 }
                 double dx = x - proposed.getX();
@@ -210,24 +241,24 @@ public final class FurnitureBoundary {
         if (polygon.isPresent()) {
             // A loose superset (the polygon's own bounding box), not a tight
             // usable region — callers that only need a search envelope (e.g.
-            // RoomPlanImportValidator's candidate grid) are fine with that,
+            // a placement candidate grid) are fine with that,
             // since `isInside`/`clamp` above remain the authoritative,
             // polygon-aware correctness gate for any candidate this produces.
             return Optional.of(polygonBounds(polygon.get()));
         }
-        return usableBoundsRectangle(room);
+        return usableBoundsRectangle(room, WALL_CLEARANCE_METERS);
     }
 
-    private static Optional<UsableBounds> usableBoundsRectangle(Room room) {
+    private static Optional<UsableBounds> usableBoundsRectangle(Room room, double wallClearance) {
         if (!finiteRoom(room)) {
             return Optional.empty();
         }
         WallInsets insets = wallInteriorInsets(room);
         UsableBounds usable = new UsableBounds(
-                insets.left() + WALL_CLEARANCE_METERS,
-                room.getWidth() - insets.right() - WALL_CLEARANCE_METERS,
-                insets.top() + WALL_CLEARANCE_METERS,
-                room.getDepth() - insets.bottom() - WALL_CLEARANCE_METERS
+                insets.left() + wallClearance,
+                room.getWidth() - insets.right() - wallClearance,
+                insets.top() + wallClearance,
+                room.getDepth() - insets.bottom() - wallClearance
         );
         return usable.maxX() >= usable.minX() && usable.maxZ() >= usable.minZ()
                 ? Optional.of(usable)

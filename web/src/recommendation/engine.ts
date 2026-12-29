@@ -13,7 +13,7 @@ import { FURNITURE_SELECTION_ITEMS } from '../config/furnitureSelectionCatalog';
 import { calculateRotatedFootprint, resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
 import { designScore, designFeatures, functionalPlacement, layoutDistance, nearestWall, relatedPoses, wallPoses, worldPosition, floorCentroid, localPosition } from './designGuidelines';
 import { demoFloorContains } from '../pages/demoPlacement';
-import { createPlacementCheck, furnitureType, prepareFurniture, validateRecommendationLayout, validateCirculation, createCirculationGrid, type CirculationGrid, type LayoutValidation, type PreparedFurniture } from './layoutValidation';
+import { createPlacementCheck, furnitureType, prepareFurniture, validateRecommendationLayout, validateCirculation, createCirculationGrid, existingCirculationReasons, type CirculationGrid, type LayoutValidation, type PreparedFurniture } from './layoutValidation';
 
 import { recommendationRandom, sampleWeighted } from './sampling';
 import { rankAutomaticColorSchemes } from '../config/automaticColorSchemes';
@@ -228,7 +228,7 @@ function distinctLayouts(pool:readonly RecommendationProposal[]) {
 function signature(room:RoomLayout) {
   return room.furniture.map(item=>`${item.id}:${item.productId}:${item.position.x.toFixed(2)},${item.position.z.toFixed(2)}:${item.rotationY.toFixed(2)}`).sort().join('|');
 }
-function solve(room:RoomLayout,slots:Slot[],locked:Furniture[],options:RecommendationOptions,attempt:number,strategy:number,grid:CirculationGrid,random:()=>number,failures:Set<string>,compact=false,tight=false):PartialLayout[] {
+function solve(room:RoomLayout,slots:Slot[],locked:Furniture[],options:RecommendationOptions,attempt:number,strategy:number,grid:CirculationGrid,existing:ReadonlySet<string>,random:()=>number,failures:Set<string>,compact=false,tight=false):PartialLayout[] {
   const check=createPlacementCheck(room);
   // Crowded rooms rank by the floor left for the next item; every second attempt puts that ahead of style.
   const rank=(tags:number,design:number,openArea:number)=>!tight?tags+design:attempt%2?design*.3+openArea*30:tags+design+openArea*12;
@@ -268,7 +268,7 @@ function solve(room:RoomLayout,slots:Slot[],locked:Furniture[],options:Recommend
           let openArea=0;
           if(!['WINDOW','SUPPORT','FLOOR_OVERLAY'].includes(installation)) {
             const circulation=validateCirculation({...room,furniture:[...partial.items.map(other=>other.item),item]},grid);
-            if(!circulation.valid) continue;
+            if(circulation.reasons.some(reason=>!existing.has(reason))) continue;
             openArea=circulation.freeArea;
           }
           const items=[...partial.items,entry],tagScore=partial.tagScore+candidate.score*strategies[strategy].tag;
@@ -312,6 +312,7 @@ export function generateRecommendations(input:RoomLayout,requested:Recommendatio
   if(!validConstraints(room,options))return {proposals:[],messages:['요청한 가구 종류·개수와 유지·제외·스타일 조건이 서로 충돌하거나 허용 범위를 벗어났습니다. 조건을 확인해 주세요.']};
   let grid=createCirculationGrid(room);
   const locked=active.filter(item=>isLocked(item,options));
+  let existing=existingCirculationReasons(room,grid);
   const slots=makeSlots(room,options,random);
   const windowCount=slots.filter(slot=>slot.required&&slot.type==='curtain_blind').length+locked.filter(item=>furnitureType(item)==='curtain_blind').length;
   if(windowCount>room.windows.length)return {proposals:[],messages:[`창문 ${room.windows.length}개에 요청한 커튼·블라인드 ${windowCount}개를 모두 설치할 수 없습니다. 창문마다 한 개씩 설치할 수 있으므로 개수 또는 창문 정보를 확인해 주세요.`]};
@@ -330,6 +331,7 @@ export function generateRecommendations(input:RoomLayout,requested:Recommendatio
       if(grid.step<=.05)break;
       // Retry narrow but valid passages at finer resolution without reducing their 60 cm width.
       grid=createCirculationGrid(room,.05);
+      existing=existingCirculationReasons(room,grid);
     }
     const requestedTypes=Object.keys(options.constraints?.counts??{});
     const trialSlots=compact&&!tight?slots.map(slot=>({...slot,
@@ -337,12 +339,12 @@ export function generateRecommendations(input:RoomLayout,requested:Recommendatio
     for(let strategy=0;strategy<strategies.length;strategy++) {
       const valid:RecommendationProposal[]=[],seen=new Set<string>();
       for(let attempt=0;attempt<(options.mode==='preserve'?1:2);attempt++) {
-        const solved=solve(room,trialSlots,locked,options,strategy*2+attempt,strategy,grid,random,failures,compact,tight);
+        const solved=solve(room,trialSlots,locked,options,strategy*2+attempt,strategy,grid,existing,random,failures,compact,tight);
         for(const partial of solved) {
           const next=withAppliedPreferredColorTone({...room,furniture:partial.items.map(entry=>entry.item)},options.palette);
           const key=signature(next);if(seen.has(key)) continue;seen.add(key);
           if((compact&&!next.furniture.some(item=>!isFixtureFurniture(item)))||next.furniture.length>MAX_ACTIVE_FURNITURE||!satisfiesConstraints(next,options)) continue;
-          const validation=validateRecommendationLayout(next,grid);
+          const validation=validateRecommendationLayout(next,grid,existing);
           if(!validation.valid) {validation.reasons.forEach(reason=>failures.add(reason));continue;}
           validation.warnings=[...new Set([...validation.warnings,...partial.warnings])];
           const matchedStyle=next.furniture.filter(item=>item.styleTags?.includes(options.style)).length;

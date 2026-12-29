@@ -76,6 +76,12 @@ export interface WallSegment {
   end: Vector2D;
   height?: number;
   thickness?: number;
+  /**
+   * RoomPlan reports a wall as a surface with no thickness, so start/end lie on the face people see from
+   * inside the room. `thickness` is then only for drawing and goes outward. Otherwise start/end are the
+   * wall's centre line.
+   */
+  lineIsInnerFace?: boolean;
   material?: {
     color: string;
     roughness: number;

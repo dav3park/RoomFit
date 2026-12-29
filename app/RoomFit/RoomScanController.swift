@@ -437,11 +437,10 @@ final class RoomScanController: NSObject, ObservableObject {
                     lastSuccessfulRoomId = response.roomId
                     lastSuccessfulClientId = clientId
                     lastUploadHadWarnings = response.hadWarnings
-                    // ACCEPTED와 ACCEPTED_WITH_WARNINGS 둘 다 성공 — warning의
-                    // 원본 좌표/메시지는 사용자에게 노출하지 않고, 조정이 있었다는
-                    // 사실만 짧게 덧붙인다.
+                    // 서버는 스캔한 가구를 옮기지 않는다. 겹치거나 방을 벗어난 가구가
+                    // 있을 때만 웹에서 확인하라고 덧붙인다.
                     uploadMessage = response.hadWarnings
-                        ? "업로드 완료 · 스캔 결과가 안전하게 조정되었습니다."
+                        ? "업로드 완료 · 겹치거나 방을 벗어난 가구가 있으니 웹에서 확인해 주세요."
                         : "업로드 완료"
                     statusText = "업로드가 완료되었습니다."
                     uploadHistory.add(
@@ -1314,14 +1313,6 @@ final class RoomScanController: NSObject, ObservableObject {
     private func extractFurniture(from capturedRoom: CapturedRoom, frame: RoomReferenceFrame?, roomHeight: Double) -> [RoomFitFurniture] {
         guard let frame else { return [] }
 
-        // Clamping must happen against the *rounded* numbers that actually get
-        // exported (this same rounding is what `room.width`/`room.depth` use in
-        // `makeRoomFitJSON`) — clamping against the raw unrounded frame left a
-        // ~5mm gap where footprint/position/room size, each rounded independently
-        // afterwards, could still combine to poke outside the reported room rectangle.
-        let roomWidth = roundedOffset(frame.width)
-        let roomDepth = roundedOffset(frame.depth)
-
         // 1차: 모든 물체의 방 기준 위치·평면 크기·바닥에서 뜬 높이를 먼저 구한다. 수납장 분류에
         // "위에 싱크대·가스레인지가 있는가"가 필요해서 한 번에 분류할 수 없다.
         struct ScannedObject {
@@ -1396,22 +1387,8 @@ final class RoomScanController: NSObject, ObservableObject {
 
             let corner = item.corner
             let rotation = item.rotation
-            let footprint = item.footprint
             let floating = type.isFloating(elevation: elevation)
-            let clampedPosition = clampFootprintCenter(
-                x: corner.x, z: corner.z,
-                footprintWidth: roundedOffset(footprint.width), footprintDepth: roundedOffset(footprint.depth),
-                roomWidth: roomWidth, roomDepth: roomDepth
-            )
-            if abs(clampedPosition.x - corner.x) > 0.001 || abs(clampedPosition.z - corner.z) > 0.001 {
-                logDebug(
-                    "[RoomFit] clamped \(type.koreanLabel) (\(object.identifier.uuidString.prefix(8))) "
-                        + "position (\(roundedOffset(corner.x)), \(roundedOffset(corner.z))) -> "
-                        + "(\(roundedOffset(clampedPosition.x)), \(roundedOffset(clampedPosition.z))) "
-                        + "to stay inside room bounds"
-                )
-            }
-
+            // 스캔한 위치를 그대로 보낸다. 벽에 걸치거나 다른 가구와 겹쳐도 옮기지 않고, 서버가 표시만 한다.
             return RoomFitFurniture(
                 id: object.identifier.uuidString,
                 type: type.rawValue,
@@ -1419,39 +1396,13 @@ final class RoomScanController: NSObject, ObservableObject {
                 width: roundedOffset(Double(abs(object.dimensions.x))),
                 depth: roundedOffset(Double(abs(object.dimensions.z))),
                 height: roundedOffset(height),
-                position: RoomFitPosition(x: roundedOffset(clampedPosition.x), z: roundedOffset(clampedPosition.z)),
+                position: RoomFitPosition(x: roundedOffset(corner.x), z: roundedOffset(corner.z)),
                 rotation: rotation,
                 status: "EXISTING",
                 mount: floating ? "WALL" : nil,
                 elevation: floating ? roundedOffset(elevation) : nil
             )
         }
-    }
-
-    /// Keeps an object's full footprint inside the room's own [0, width] x [0, depth]
-    /// rectangle, with a small inward margin so it sits just inside a wall rather
-    /// than exactly flush with it — flush-with-the-wall (e.g. position + half-width
-    /// == room width, bit-for-bit) can still fail a backend that re-derives the
-    /// same bound independently and compares with `>=` or hits float noise from the
-    /// JSON round-trip.
-    private func clampFootprintCenter(
-        x: Double, z: Double,
-        footprintWidth: Double, footprintDepth: Double,
-        roomWidth: Double, roomDepth: Double
-    ) -> (x: Double, z: Double) {
-        let margin = 0.01
-        let halfWidth = footprintWidth / 2
-        let halfDepth = footprintDepth / 2
-
-        let clampedX = footprintWidth + margin * 2 >= roomWidth
-            ? roomWidth / 2
-            : min(max(x, halfWidth + margin), roomWidth - halfWidth - margin)
-
-        let clampedZ = footprintDepth + margin * 2 >= roomDepth
-            ? roomDepth / 2
-            : min(max(z, halfDepth + margin), roomDepth - halfDepth - margin)
-
-        return (clampedX, clampedZ)
     }
 
     /// An object's extent along the room's x/z axes, used only for this app's own

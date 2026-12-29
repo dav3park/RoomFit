@@ -1,6 +1,7 @@
 package com.roomfit.placement;
 
 import com.roomfit.product.catalog.GeneratedFurnitureCatalog;
+import com.roomfit.room.FixtureType;
 import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.FurnitureStatus;
@@ -38,9 +39,17 @@ final class FurnitureSupportPolicy {
         // 하부장과 거기 박힌 싱크대·가스레인지처럼 붙박이 설비끼리는 원래 한 덩어리다. 둘 다 옮길 수
         // 없으니 서로 겹쳐도 사용자가 고칠 문제가 아니다.
         if (first.isImmovableFixture() && second.isImmovableFixture()) return true;
+        if (isCooktopOnCounter(first, second) || isCooktopOnCounter(second, first)) return true;
         String firstType = GeneratedFurnitureCatalog.get().normalizeType(first.getType());
         String secondType = GeneratedFurnitureCatalog.get().normalizeType(second.getType());
         return isDeskChairPair(firstType, secondType);
+    }
+
+    // 가스레인지는 옮길 수 있는 가전이지만 조리대에 얹혀 스캔되므로 하부장·싱크대와 겹치는 게 정상이다.
+    private static boolean isCooktopOnCounter(Furniture cooktop, Furniture counter) {
+        return FixtureType.fromCode(cooktop.getType()).filter(FixtureType.STOVE::equals).isPresent()
+                && FixtureType.fromCode(counter.getType())
+                .filter(type -> type == FixtureType.BASE_CABINET || type == FixtureType.SINK).isPresent();
     }
 
     // 의자는 책상·테이블 아래로 밀어 넣어 두는 게 보통이라 일부 겹쳐도 충돌이 아니다.

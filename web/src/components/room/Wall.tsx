@@ -7,6 +7,9 @@ interface WallProps {
   doors?: Opening[];
   windows?: Opening[];
   hidden?: boolean;
+  /** 벽 양 끝에 덧붙일 길이(m). */
+  extendStart?: number;
+  extendEnd?: number;
   onSelect?: () => void;
 }
 
@@ -110,7 +113,7 @@ function matchOpenings(
   return matches;
 }
 
-export default function Wall({ wall, doors = [], windows = [], hidden = false, onSelect }: WallProps) {
+export default function Wall({ wall, doors = [], windows = [], hidden = false, extendStart = 0, extendEnd = 0, onSelect }: WallProps) {
   const dx = wall.end.x - wall.start.x;
   const dz = wall.end.z - wall.start.z;
   const length = Math.sqrt(dx * dx + dz * dz);
@@ -144,7 +147,7 @@ export default function Wall({ wall, doors = [], windows = [], hidden = false, o
   // The hole matches the frame's own overhang (marginWidth/marginHeight) —
   // otherwise the frame mesh's edge overlaps the neighboring solid wall piece
   // and the two coplanar surfaces z-fight (flicker/"sparkle" at the seam).
-  let pieces: Rect[] = [{ x0: 0, x1: length, y0: 0, y1: height }];
+  let pieces: Rect[] = [{ x0: -extendStart, x1: length + extendEnd, y0: 0, y1: height }];
   for (const cut of [...doorCuts, ...windowCuts]) {
     pieces = subtractRect(pieces, {
       x0: cut.offset - cut.width / 2 - cut.marginWidth / 2,

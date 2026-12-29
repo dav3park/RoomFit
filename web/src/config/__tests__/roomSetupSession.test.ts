@@ -11,6 +11,7 @@ import {
   completeRoomSetupSession,
   initializeRoomSetupSession,
   prepareSelectedRoomForManagement,
+  RoomNotSelectedError,
   readRoomSetupSession,
   restoreRoomPreferencesForSetup,
 } from "../roomSetupSession";
@@ -239,6 +240,17 @@ describe("room setup session", () => {
       backendRoomId: 8,
       mode: "NEW",
     });
+  });
+
+  it("tells a room that was never selected apart from a room that could not be made", async () => {
+    const local = createMemoryStorage();
+    const browser = createMemoryStorage();
+    beginNewRoomSetup(local, browser, "nothing-selected");
+    const createRoomApi = vi.fn();
+
+    await expect(prepareSelectedRoomForManagement(local, browser, createRoomApi)).rejects.toBeInstanceOf(RoomNotSelectedError);
+
+    expect(createRoomApi).not.toHaveBeenCalled();
   });
 
   it("keeps a failed new Room retryable without restoring a stale Backend ID", async () => {

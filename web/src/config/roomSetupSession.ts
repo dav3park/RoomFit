@@ -199,6 +199,10 @@ export function restoreRoomPreferencesForSetup(
   applyPreferencesToStorage(preferences, storage);
 }
 
+export class RoomNotSelectedError extends Error {
+  readonly name = "RoomNotSelectedError";
+}
+
 export async function prepareSelectedRoomForManagement(
   storage: SetupStorage = localStorage,
   browserSession: SetupStorage = sessionStorage,
@@ -207,7 +211,7 @@ export async function prepareSelectedRoomForManagement(
   const room = readSelectedRoomLayout(storage.getItem("roomfit:selectedRoomLayout"));
   const selectedRoomLayoutId = storage.getItem("roomfit:selectedRoomId");
   if (!room || !selectedRoomLayoutId || room.id !== selectedRoomLayoutId) {
-    throw new Error("먼저 방을 선택해 주세요.");
+    throw new RoomNotSelectedError();
   }
 
   const existingRoomId = normalizeBackendRoomId(storage.getItem("roomfit:backendRoomId"));

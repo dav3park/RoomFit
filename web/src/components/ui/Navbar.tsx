@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import Button from "./Button";
 
@@ -27,6 +27,14 @@ const flowSteps: NavigationStep[] = [
   { path: "/layout-confirm", label: "결과 확인" },
 ];
 
+/** By name, because the module of the error is only loaded when a step needs it. */
+function navigationErrorMessage(error: unknown, path: string): string {
+  if (error instanceof Error && error.name === "RoomNotSelectedError") return "먼저 방을 선택해 주세요.";
+  return path === "/rooms"
+    ? "새 방을 만들지 못했습니다. 현재 선택을 유지한 채 다시 시도해 주세요."
+    : "다음 단계로 이동하지 못했습니다. 다시 시도해 주세요.";
+}
+
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -38,6 +46,14 @@ export default function Navbar() {
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationError, setNavigationError] = useState("");
   const navigationInFlightRef = useRef(false);
+
+  // Whatever the user does next, such as selecting a room, answers the message.
+  useEffect(() => {
+    if (!navigationError) return;
+    const dismiss = () => setNavigationError("");
+    document.addEventListener("click", dismiss);
+    return () => document.removeEventListener("click", dismiss);
+  }, [navigationError]);
 
   const goPrevious = () => {
     if (previousStep) {
@@ -58,10 +74,8 @@ export default function Navbar() {
       if (nextStep) {
         navigate(nextStep.path, { state: nextState ?? location.state });
       }
-    } catch {
-      setNavigationError(location.pathname === "/rooms"
-        ? "새 방을 만들지 못했습니다. 현재 선택을 유지한 채 다시 시도해 주세요."
-        : "다음 단계로 이동하지 못했습니다. 다시 시도해 주세요.");
+    } catch (error) {
+      setNavigationError(navigationErrorMessage(error, location.pathname));
     } finally {
       setIsNavigating(false);
       navigationInFlightRef.current = false;
@@ -94,7 +108,7 @@ export default function Navbar() {
               요약 정보 aside, which also handles the thumbnail capture on
               confirm — keeping this navbar one too just doubled the button. */}
           {nextStep && !isLastStep && (
-            <Button onClick={goNext} disabled={isNavigating} className="hidden px-7 py-2.5 sm:inline-flex">
+            <Button onClick={goNext} disabled={isNavigating} className="px-7 py-2.5">
               {isNavigating
                 ? "저장 중..."
                 : isHome ? "시작하기" : "다음 단계"}
@@ -103,7 +117,7 @@ export default function Navbar() {
         </div>
       </div>
       {navigationError && (
-        <p role="alert" className="absolute right-10 top-[70px] rounded-lg bg-[#fff1f1] px-4 py-3 text-sm font-bold text-[#b42318] shadow">
+        <p role="alert" className="absolute left-5 right-5 top-[70px] sm:left-auto sm:right-10 rounded-lg bg-[#fff1f1] px-4 py-3 text-sm font-bold text-[#b42318] shadow">
           {navigationError}
         </p>
       )}

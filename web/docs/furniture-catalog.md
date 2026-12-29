@@ -17,7 +17,7 @@ project, and regenerate both manifests:
 ```bash
 node scripts/generateFurnitureCatalog.mjs \
   --source ../_incoming/roomfit-furniture-json \
-  --backend-root ../RoomFit-Backend \
+  --backend-root ../backend \
   --copy-assets
 ```
 
@@ -31,7 +31,7 @@ Outputs:
 - `src/data/furniture/materials.json`
 - `src/data/furniture/variants/*.json`
 - `src/data/furniture/catalog.json`
-- `../RoomFit-Backend/src/main/resources/catalog/furniture-catalog.json`
+- `../backend/src/main/resources/catalog/furniture-catalog.json`
 
 Product IDs are generated as `<variantId>-01`. The four established desk IDs
 therefore remain unchanged. The generated `sourceHash` is based on normalized,

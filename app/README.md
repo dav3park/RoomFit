@@ -45,8 +45,8 @@ LiDAR 또는 RoomPlan을 지원하지 않는 기기에서도 샘플 방·수동 
 
 | 용도 | 기본 설정 |
 |---|---|
-| Backend API | `https://roomfit-backend.onrender.com` |
-| Web handoff | `https://roomfit-web-tau.vercel.app` |
+| Backend API | `https://roomfit-khu.kro.kr` |
+| Web handoff | `https://roomfit-khu.kro.kr` |
 | 방 업로드 | `POST /api/rooms/upload` |
 | 페어링 코드 | `POST /api/clients/pairing-code` |
 | 코드 재발급 | `POST /api/clients/pairing-code/regenerate` |
@@ -60,7 +60,7 @@ LiDAR 또는 RoomPlan을 지원하지 않는 기기에서도 샘플 방·수동 
 - 앱 삭제 후 재설치하면 로컬 Client ID와 이력이 새로 생성될 수 있습니다.
 - 카메라 사용 목적은 [`RoomFit/Info.plist`](RoomFit/Info.plist)에 명시되어 있습니다.
 
-## 관련 저장소
+## 관련 폴더
 
-- [RoomFit Backend](https://github.com/Roomfit-AI/RoomFit-Backend)
-- [RoomFit Web](https://github.com/Roomfit-AI/RoomFit-Web)
+- [RoomFit Backend](../backend)
+- [RoomFit Web](../web)

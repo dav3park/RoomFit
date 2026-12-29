@@ -49,7 +49,7 @@ npm run dev
 
 ### Backend 주소 설정
 
-기본 Backend 주소는 배포 API입니다. 로컬 Backend를 사용할 때는 프로젝트 루트에 `.env.local`을 만들고 다음을 설정합니다.
+기본 Backend 주소는 배포 API(`https://roomfit-khu.kro.kr`)입니다. 로컬 Backend를 사용할 때는 `web/` 폴더에 `.env.local`을 만들고 다음을 설정합니다.
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:8080
@@ -71,7 +71,7 @@ npm run build
 
 이 앱은 RoomFit Backend의 방, 컨텍스트, 추천, 피드백, 검증, 확정 API를 사용합니다. 피드백은 UI에서 직접 좌표를 결정하지 않고 Backend의 검증된 결과만 적용합니다. 명확화가 필요한 경우에는 후보를 선택해 재요청하며, 내부 가구 식별자는 화면에 표시하지 않습니다.
 
-연동 상세는 Backend 저장소의 [`docs/frontend-api-integration.md`](../RoomFit-Backend/docs/frontend-api-integration.md)를 참조하세요.
+연동 상세는 [`backend/docs/frontend-api-integration.md`](../backend/docs/frontend-api-integration.md)를 참조하세요.
 
 ## 가구 카탈로그 동기화
 
@@ -81,4 +81,4 @@ Backend 목업 카탈로그를 기준으로 프런트엔드 데이터를 생성�
 npm run catalog:generate
 ```
 
-이 명령은 기본적으로 인접한 `../RoomFit-Backend` 경로를 사용합니다. 별도 위치에서 실행한다면 스크립트 인자를 조정하세요.
+이 명령은 기본적으로 인접한 `../backend` 경로를 사용합니다. 별도 위치에서 실행한다면 스크립트 인자를 조정하세요.

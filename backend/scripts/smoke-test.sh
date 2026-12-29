@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_URL="${1:-${BASE_URL:-${BASE:-https://roomfit-backend.onrender.com}}}"
+BASE_URL="${1:-${BASE_URL:-${BASE:-http://localhost:8080}}}"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT

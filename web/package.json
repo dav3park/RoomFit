@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
-    "catalog:generate": "node scripts/generateFurnitureCatalog.mjs --backend-root ../RoomFit-Backend",
+    "catalog:generate": "node scripts/generateFurnitureCatalog.mjs --backend-root ../backend",
     "preview": "vite preview"
   },
   "dependencies": {

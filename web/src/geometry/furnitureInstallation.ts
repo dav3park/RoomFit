@@ -1,5 +1,5 @@
 import { placementPolicy } from '../config/furniturePlacementPolicy';
-import { calculateRotatedFootprint, resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
+import { calculateRotatedFootprint, resolveFurnitureLocalFootprint, wallInnerDepth } from '../components/room/furnitureBoundary';
 import { windowCenterY } from '../components/room/openingLayout';
 import { normalizeCanonicalFurnitureType } from '../config/canonicalFurnitureType';
 import type { Furniture,Opening,RoomLayout,Vector2D } from '../types';
@@ -58,7 +58,7 @@ function windowTarget(room:RoomLayout,item:Furniture,opening:Opening) {
  const center=frame.wall?(opening.position.x-frame.wall.start.x)*frame.along.x+(opening.position.z-frame.wall.start.z)*frame.along.z:Infinity;
  const left=policy.windowTreatment==='BLIND'?0:frame.wall?Math.min(.1,Math.max(0,center-opening.dimensions.width/2)):.1;
  const right=policy.windowTreatment==='BLIND'?0:frame.wall?Math.min(.1,Math.max(0,length-center-opening.dimensions.width/2)):.1;
- const width=opening.dimensions.width+left+right,shift=(right-left)/2,offset=item.dimensions.depth/2+(frame.wall?.thickness??.12)/2+.03;
+ const width=opening.dimensions.width+left+right,shift=(right-left)/2,offset=item.dimensions.depth/2+wallInnerDepth(frame.wall)+.03;
  return {position:{x:opening.position.x+frame.inward.x*offset+frame.along.x*shift,z:opening.position.z+frame.inward.z*offset+frame.along.z*shift},rotationY:frame.rotationY,
   dimensions:{width,depth:item.dimensions.depth,height},bottom:policy.windowTreatment==='BLIND'?bottom:0};
 }

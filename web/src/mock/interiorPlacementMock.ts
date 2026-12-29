@@ -1,43 +1,4 @@
-import type { Furniture, InspirationImage, RoomLayout, UserPreference } from "../types";
-
-export const requiredFurnitureOptions: Furniture["category"][] = [
-  "bed",
-  "desk",
-  "chair",
-  "cabinet",
-  "rug",
-  "lighting",
-];
-
-export const categoryLabels: Record<Furniture["category"], string> = {
-  bed: "침대",
-  desk: "책상",
-  chair: "의자",
-  cabinet: "수납장",
-  rug: "러그",
-  lighting: "조명",
-  fixture: "고정설비",
-  unsupported: "지원되지 않는 가구",
-};
-
-export const purposeOptions: Array<{ id: UserPreference["purpose"]; label: string; description: string }> = [
-  { id: "study", label: "공부형", description: "책상과 조명을 중심으로 집중 동선을 확보합니다." },
-  { id: "rest", label: "휴식형", description: "침대와 러그 주변을 여유롭게 배치합니다." },
-  { id: "balanced", label: "균형형", description: "공부와 휴식을 모두 고려한 기본형입니다." },
-];
-
-export const styleOptions: Array<{ id: UserPreference["style"]; label: string; description: string }> = [
-  { id: "minimal-white", label: "미니멀/화이트톤", description: "흰색과 낮은 대비로 깔끔하게 정리합니다." },
-  { id: "warm-natural", label: "웜 내추럴", description: "우드 톤과 패브릭 소품으로 부드럽게 구성합니다." },
-  { id: "compact-modern", label: "컴팩트 모던", description: "좁은 공간에 맞춰 실용성을 우선합니다." },
-];
-
-export const initialPreference: UserPreference = {
-  purpose: "study",
-  style: "minimal-white",
-  requiredItems: ["bed", "desk", "chair", "cabinet", "rug", "lighting"],
-  inspirationImageIds: ["inspo-01"],
-};
+import type { RoomLayout } from "../types";
 
 const studioBase: RoomLayout = {
   id: "studio-1r-sample",
@@ -135,40 +96,5 @@ export const sampleRoomLayouts: RoomLayout[] = [
         removable: true,
       },
     ],
-  },
-];
-
-export const initialRoomLayout = sampleRoomLayouts[0];
-
-export const inspirationImages: InspirationImage[] = [
-  {
-    id: "inspo-01",
-    title: "창가 공부 코너",
-    tags: ["화이트 책상", "자연광"],
-    palette: "linear-gradient(135deg, #f8fafc, #d9e5ec)",
-  },
-  {
-    id: "inspo-02",
-    title: "깔끔한 수납 벽면",
-    tags: ["수납", "정돈"],
-    palette: "linear-gradient(135deg, #fafafa, #e7e5e4)",
-  },
-  {
-    id: "inspo-03",
-    title: "부드러운 러그 중심",
-    tags: ["휴식", "패브릭"],
-    palette: "linear-gradient(135deg, #ffffff, #f1e8dc)",
-  },
-  {
-    id: "inspo-04",
-    title: "집중형 데스크",
-    tags: ["공부", "작업 조명"],
-    palette: "linear-gradient(135deg, #f4f4f5, #cbd5e1)",
-  },
-  {
-    id: "inspo-05",
-    title: "화이트톤 원룸",
-    tags: ["미니멀", "저채도"],
-    palette: "linear-gradient(135deg, #ffffff, #e5e7eb)",
   },
 ];

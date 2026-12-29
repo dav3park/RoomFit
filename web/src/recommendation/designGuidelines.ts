@@ -2,7 +2,7 @@ import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
 import { clearanceZonesWorld } from '../geometry/clearance';
 import { obbOverlap } from '../geometry/obb';
-import { demoFloorContains } from '../pages/demoPlacement';
+import { isOnRoomFloor } from '../workspace/placementRules';
 import { doorFrame, furnitureType, prepareFurniture } from './layoutValidation';
 
 // Functional relationships, balance and alignment follow Merrell et al. (2011).
@@ -78,10 +78,10 @@ export function designScore(items: readonly Furniture[], room: RoomLayout, focus
       }
     }
     const front=worldPosition(item,0,local.maxZ+.5);
-    if(!demoFloorContains(room,front)) score-=8;
+    if(!isOnRoomFloor(room,front)) score-=8;
     // Count invaded approach zones; hard opening/body checks are separate.
     for(const zone of clearanceZonesWorld({...item,sourceType:entry.type,rotationY:-item.rotationY})) {
-      if(zone.corners.some(point=>!demoFloorContains(room,point))) score-=3;
+      if(zone.corners.some(point=>!isOnRoomFloor(room,point))) score-=3;
       for(const other of entries) if(other!==entry&&!['rug','curtain_blind','monitor','tv'].includes(other.type)
         &&!(entry.type==='desk'&&other.type==='desk_chair')&&obbOverlap(zone.corners,other.body)) score-=5;
     }
@@ -130,11 +130,20 @@ export function designScore(items: readonly Furniture[], room: RoomLayout, focus
 }
 
 /** Pose-only structural difference. Product changes never count as movement. */
+/** Pairs furniture of the same type by position, so two wardrobes trading places do not count as a new layout. */
+function matchFurniture(anchors: readonly Furniture[],others: readonly Furniture[]): Map<Furniture,Furniture> {
+  const distance=(p:Furniture,q:Furniture)=>Math.hypot(p.position.x-q.position.x,p.position.z-q.position.z);
+  const pairs=anchors.flatMap(item=>others.filter(other=>furnitureType(other)===furnitureType(item)).map(other=>({item,other,distance:distance(item,other)}))).sort((p,q)=>p.distance-q.distance);
+  const matched=new Map<Furniture,Furniture>(),used=new Set<Furniture>();
+  for(const {item,other} of pairs) if(!matched.has(item)&&!used.has(other)) {matched.set(item,other);used.add(other);}
+  return matched;
+}
 export function layoutDistance(a: RoomLayout, b: RoomLayout): number {
   const anchors=a.furniture.filter(item=>!['plant','mood_lamp','rug','curtain_blind','nightstand','side_table','monitor','tv','desk_chair'].includes(furnitureType(item)));
+  const matched=matchFurniture(anchors,b.furniture);
   let changes=0,total=0;
   for(const item of anchors) {
-    const other=b.furniture.find(other=>other.id===item.id);
+    const other=matched.get(item);
     if(!other) {changes++;total+=1;continue;}
     const movement=Math.hypot(item.position.x-other.position.x,item.position.z-other.position.z);
     const turn=Math.abs(Math.sin((item.rotationY-other.rotationY)/2));

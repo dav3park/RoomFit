@@ -124,24 +124,6 @@ export function isSessionForRoom(
   );
 }
 
-export function readLayoutNavigationState(value: unknown): LayoutNavigationState | null {
-  if (!value || typeof value !== "object") return null;
-  const candidate = value as Partial<LayoutNavigationState>;
-  if (
-    !isPositiveInteger(candidate.roomId)
-    || typeof candidate.roomLayoutId !== "string"
-    || !candidate.roomLayoutId
-    || !(candidate.sourceLayoutId === null || isPositiveInteger(candidate.sourceLayoutId))
-    || !(candidate.activeLayoutId === null || isPositiveInteger(candidate.activeLayoutId))
-    || !isLayoutEditingMode(candidate.editingMode)
-    || (candidate.roomLayout !== undefined && !isRoomLayout(candidate.roomLayout))
-    || (candidate.layoutResponse !== undefined && !isLayoutResponse(candidate.layoutResponse))
-  ) {
-    return null;
-  }
-  return candidate as LayoutNavigationState;
-}
-
 export function createLayoutNavigationState(
   session: ActiveLayoutEditingSession,
   response?: LayoutResponse,
@@ -173,36 +155,10 @@ export function createInitialSetupNavigationState(
   };
 }
 
-export function resolveEditorInitialRoomLayout({
-  navigationState,
-  activeSession,
-  selectedRoomLayout,
-  liveMirror,
-}: {
-  navigationState: LayoutNavigationState | null;
-  activeSession: ActiveLayoutEditingSession | null;
-  selectedRoomLayout: RoomLayout | null;
-  liveMirror: RoomLayout | null;
-}): RoomLayout | null {
-  if (navigationState?.roomLayout) return navigationState.roomLayout;
-  if (activeSession) return null;
-  return liveMirror ?? selectedRoomLayout;
-}
-
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
 function isLayoutEditingMode(value: unknown): value is LayoutEditingMode {
   return value === "INITIAL_SETUP" || value === "REEDIT_DRAFT";
-}
-
-function isRoomLayout(value: unknown): value is RoomLayout {
-  const candidate = value as Partial<RoomLayout>;
-  return Boolean(candidate && typeof candidate.id === "string" && Array.isArray(candidate.furniture));
-}
-
-function isLayoutResponse(value: unknown): value is LayoutResponse {
-  const candidate = value as Partial<LayoutResponse>;
-  return Boolean(candidate && isPositiveInteger(candidate.layoutId) && Array.isArray(candidate.recommendedFurniture));
 }

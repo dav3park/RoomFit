@@ -13,6 +13,7 @@ import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.FurnitureStatus;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
 import com.roomfit.room.RoomAccessService;
@@ -677,14 +678,7 @@ public class LayoutService {
     }
 
     private Position openingPosition(Opening opening, Room room) {
-        double center = opening.getOffset() + opening.getWidth() / 2.0;
-        return switch (opening.getWall()) {
-            case "north" -> new Position(center, room.getDepth());
-            case "south" -> new Position(center, 0);
-            case "east" -> new Position(room.getWidth(), center);
-            case "west" -> new Position(0, center);
-            default -> new Position(0, 0);
-        };
+        return OpeningGeometry.of(room, opening).map(OpeningGeometry::center).orElse(new Position(0, 0));
     }
 
     private double distance(Position first, Position second) {
@@ -846,7 +840,9 @@ public class LayoutService {
         FurnitureBoundary.Footprint footprint = FurnitureBoundary.footprint(
                 furniture.getWidth(), furniture.getDepth(), override.getRotation(), furniture.getVariantId());
         Position position = new Position(override.getPosition().getX(), override.getPosition().getZ());
-        if (!FurnitureBoundary.isInside(room, position, footprint)) {
+        // 원래부터 방을 벗어나 있던 가구는 그대로 두는 한 저장을 막지 않는다.
+        if (!FurnitureBoundary.isInside(room, position, footprint)
+                && !FurnitureBoundary.samePlace(furniture, position, override.getRotation())) {
             throw new CustomException(ErrorCode.INVALID_FURNITURE_POSITION);
         }
     }

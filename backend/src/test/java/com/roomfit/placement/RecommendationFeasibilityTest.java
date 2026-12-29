@@ -144,7 +144,7 @@ class RecommendationFeasibilityTest {
 
     private Room roomFor(String furnitureType, double width, double depth) {
         List<Opening> openings = "curtain_blind".equals(furnitureType)
-                ? List.of(new Opening("window-1", "window", "north", 14, 2, 1.2, 0.9))
+                ? List.of(new Opening("window-1", "window", "south", 15, 2, 1.2, 0.9))
                 : List.of();
         String supportVariant = switch (furnitureType) {
             case "monitor" -> "desk-compact";

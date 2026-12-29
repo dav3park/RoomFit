@@ -1,8 +1,5 @@
 import type { FurnitureVisualType } from "../components/ui/furnitureVisualRegistry";
-import {
-  normalizeCanonicalFurnitureType,
-  type CanonicalFurnitureType,
-} from "./canonicalFurnitureType";
+import { type CanonicalFurnitureType } from "./canonicalFurnitureType";
 
 export const FURNITURE_SELECTION_CATEGORIES = [
   "전체",
@@ -51,15 +48,3 @@ export const FURNITURE_SELECTION_ITEMS = [
   { id: "mirror", canonicalType: "full_length_mirror", category: "조명/소품", name: "전신거울", visual: "mirror" },
   { id: "curtain", canonicalType: "curtain_blind", category: "조명/소품", name: "커튼 · 블라인드", visual: "curtain" },
 ] as const satisfies readonly FurnitureSelectionItem[];
-
-export const FURNITURE_TYPE_BY_UI_ID: Readonly<Partial<Record<string, CanonicalFurnitureType>>> = Object.freeze(
-  Object.fromEntries(FURNITURE_SELECTION_ITEMS.map((item) => [item.id, item.canonicalType])),
-);
-
-export function resolveFurnitureSelectionItemForCatalogProduct(
-  product: { furnitureType: unknown },
-): FurnitureSelectionItem | null {
-  const canonicalType = normalizeCanonicalFurnitureType(product.furnitureType);
-  if (canonicalType === null) return null;
-  return FURNITURE_SELECTION_ITEMS.find((item) => item.canonicalType === canonicalType) ?? null;
-}

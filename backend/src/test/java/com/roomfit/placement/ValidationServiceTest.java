@@ -130,8 +130,8 @@ class ValidationServiceTest {
 
     @Test
     void blindAttachedToItsWindowIsExcludedFromThatWindowClearance() {
-        Room windowRoom = roomWithNorthWindow();
-        Furniture blind = blindAt(1.5, northWallCenterZ(windowRoom, 180), 180);
+        Room windowRoom = roomWithSouthWindow();
+        Furniture blind = blindAt(1.5, southWallCenterZ(windowRoom, 180), 180);
 
         ValidationResult validation = validationService.validate(windowRoom, List.of(blind));
 
@@ -141,12 +141,12 @@ class ValidationServiceTest {
 
     @Test
     void blindNotAttachedToCurrentWindowStillBlocksItsClearance() {
-        Room windowRoom = roomWithNorthWindow();
-        double northWallZ = northWallCenterZ(windowRoom, 180);
+        Room windowRoom = roomWithSouthWindow();
+        double southWallZ = southWallCenterZ(windowRoom, 180);
         List<Furniture> unattached = List.of(
-                blindAt(1.7, northWallZ, 180),
-                blindAt(1.5, northWallZ - 0.1, 180),
-                blindAt(1.5, northWallZ, 0)
+                blindAt(1.7, southWallZ, 180),
+                blindAt(1.5, southWallZ - 0.1, 180),
+                blindAt(1.5, southWallZ, 0)
         );
 
         for (Furniture blind : unattached) {
@@ -202,8 +202,8 @@ class ValidationServiceTest {
     @Test
     void rugIsExcludedFromDoorAndWindowClearanceButStillBoundaryChecked() {
         Room roomWithOpenings = new Room(null, 3.2, 4.5, 2.4, "meter", List.of(
-                new com.roomfit.room.Opening("door-1", "door", "south", 1.0, 0.9, 2.0, null),
-                new com.roomfit.room.Opening("window-1", "window", "north", 1.0, 1.0, 1.0, 0.8)
+                new com.roomfit.room.Opening("door-1", "door", "north", 1.45, 0.9, 2.0, null),
+                new com.roomfit.room.Opening("window-1", "window", "south", 1.5, 1.0, 1.0, 0.8)
         ), List.of());
         Furniture rugAtDoor = furniture("rug-door", "rug", 0.8, 0.6, 1.4, 0.55);
         Furniture rugAtWindow = furniture("rug-window", "rug", 0.8, 0.2, 1.4, 4.15);
@@ -247,9 +247,9 @@ class ValidationServiceTest {
                 new Position(x, z), 0, FurnitureStatus.RECOMMENDED);
     }
 
-    private Room roomWithNorthWindow() {
+    private Room roomWithSouthWindow() {
         return new Room(null, 3.2, 4.5, 2.4, "meter",
-                List.of(new Opening("window-1", "window", "north", 1.0, 1.0, 1.0, 0.8)),
+                List.of(new Opening("window-1", "window", "south", 1.5, 1.0, 1.0, 0.8)),
                 List.of());
     }
 
@@ -259,7 +259,7 @@ class ValidationServiceTest {
                 new Position(x, z), rotation, FurnitureStatus.RECOMMENDED);
     }
 
-    private double northWallCenterZ(Room windowRoom, double rotation) {
+    private double southWallCenterZ(Room windowRoom, double rotation) {
         FurnitureBoundary.UsableBounds usable = FurnitureBoundary.usableBounds(windowRoom).orElseThrow();
         FurnitureBoundary.Footprint footprint = FurnitureBoundary.footprint(1.0, 0.1, rotation);
         return usable.maxZ() - footprint.maxZ();

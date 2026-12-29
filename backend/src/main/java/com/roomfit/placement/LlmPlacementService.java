@@ -13,6 +13,7 @@ import com.roomfit.product.service.MockProductService;
 import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureStatus;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
 import com.roomfit.room.RotationUtils;
@@ -129,7 +130,9 @@ public class LlmPlacementService implements PlacementService {
                   Those monitor/desk and TV/media_console pairs intentionally overlap in footprint.
                 - Every piece's full footprint (width/depth rotated by `rotation`) must stay strictly
                   inside the room's width/depth. Other furniture pairs must not overlap.
-                - Leave clearance in front of doors and windows (do not block them).
+                - Leave clearance in front of doors and windows (do not block them). Each opening's center
+                  is the middle of the door/window in room coordinates, and inward is the direction
+                  from its wall into the room.
                 - If a selectedProducts entry matches a type you are placing, prefer using its exact
                   width/depth/height/productId/styleTags instead of inventing your own. variantId is
                   server-owned catalog metadata: do not generate or modify it.
@@ -181,7 +184,7 @@ public class LlmPlacementService implements PlacementService {
         payload.put("depth", room.getDepth());
         payload.put("height", room.getHeight());
         payload.put("walls", room.getWalls().stream().map(this::wallPayload).toList());
-        payload.put("openings", room.getOpenings().stream().map(this::openingPayload).toList());
+        payload.put("openings", room.getOpenings().stream().map(opening -> openingPayload(room, opening)).toList());
         return payload;
     }
 
@@ -193,12 +196,15 @@ public class LlmPlacementService implements PlacementService {
         return payload;
     }
 
-    private Map<String, Object> openingPayload(Opening opening) {
+    private Map<String, Object> openingPayload(Room room, Opening opening) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", opening.getType());
         payload.put("wall", opening.getWall());
-        payload.put("offset", opening.getOffset());
         payload.put("width", opening.getWidth());
+        OpeningGeometry.of(room, opening).ifPresent(geometry -> {
+            payload.put("center", Map.of("x", geometry.center().getX(), "z", geometry.center().getZ()));
+            payload.put("inward", Map.of("x", geometry.inward().getX(), "z", geometry.inward().getZ()));
+        });
         return payload;
     }
 

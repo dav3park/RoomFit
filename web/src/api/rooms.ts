@@ -4,10 +4,6 @@ import { apiClient } from "./client";
 import type { Furniture, FurnitureCategory, FurnitureStatus, Opening, RoomLayout, Vector2D, WallSegment } from "../types";
 import { normalizeCanonicalFurnitureType } from "../config/canonicalFurnitureType";
 import { FIXTURE_LABELS, isImmovableFixture, normalizeFixtureType } from "../config/fixtureType";
-import {
-  clampFurniturePositionToRoom,
-  resolveFurnitureLocalFootprint,
-} from "../components/room/furnitureBoundary";
 
 export interface SampleRoomApiItem {
   roomId: number;
@@ -33,6 +29,8 @@ export interface SampleRoomApiItem {
     // `openingPosition()` below falls back to the old rectangle-idealized math
     // for those.
     wall: string;
+    // Distance from the wall's start to the *center* of the door/window. The
+    // backend reads it the same way (OpeningGeometry.java).
     offset: number;
     width: number;
     height: number;
@@ -240,44 +238,6 @@ function wallMountFields(item: Furniture): { mount: "WALL"; elevation: number } 
     : {};
 }
 
-function toFurnitureStatusApiValue(status: FurnitureStatus) {
-  const values = {
-    existing: "EXISTING",
-    recommended: "RECOMMENDED",
-    user_modified: "USER_MODIFIED",
-    deleted: "DELETED",
-  } as const satisfies Record<FurnitureStatus, string>;
-  return values[status];
-}
-
-export function toRoomFurnitureReplaceRequest(room: RoomLayout) {
-  return {
-    furniture: room.furniture.map((item) => ({
-      id: item.id,
-      type: item.sourceType ?? item.category,
-      label: item.name,
-      width: item.dimensions.width,
-      depth: item.dimensions.depth,
-      height: item.dimensions.height,
-      position: {
-        x: item.position.x + room.width / 2,
-        z: item.position.z + room.depth / 2,
-      },
-      rotation: normalizeDegrees((-item.rotationY * 180) / Math.PI),
-      status: toFurnitureStatusApiValue(item.status),
-      ...wallMountFields(item),
-    })),
-  };
-}
-
-export async function replaceRoomFurniture(roomId: number, room: RoomLayout): Promise<RoomLayout> {
-  const response = await apiClient.put<ApiResponse<SampleRoomApiItem>>(
-    `/api/rooms/${roomId}/layout`,
-    toRoomFurnitureReplaceRequest(room),
-  );
-  return toUploadedRoomCard(response.data.data, 0).layout;
-}
-
 function readApiRoomId(roomLayoutId: string): number | null {
   const match = /^api-room-(\d+)$/.exec(roomLayoutId);
   if (!match) return null;
@@ -305,7 +265,7 @@ export function toRoomUploadRequest(room: RoomLayout): RoomUploadApiRequest {
       start: { x: wall.start.x + halfWidth, z: wall.start.z + halfDepth },
       end: { x: wall.end.x + halfWidth, z: wall.end.z + halfDepth },
       height: wall.height ?? room.height ?? 2.4,
-      thickness: wall.thickness ?? 0.12,
+      thickness: wall.lineIsInnerFace ? 0 : wall.thickness ?? 0.12,
     })),
     openings: [
       ...room.doors.map((opening) => toRoomUploadOpening(room, opening, "door")),
@@ -464,10 +424,8 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
   // Real scanned wall segments if the backend has them; otherwise fall back to
   // an idealized rectangle synthesized from width/depth (older uploads/samples
   // won't have `walls` yet).
-  const walls =
-    item.walls && item.walls.length > 0
-      ? item.walls.map((wall) => toWallSegment(wall, width, depth))
-      : createRectangularWalls(width, depth);
+  const scannedWalls = (item.walls ?? []).map((wall) => toWallSegment(wall, width, depth));
+  const walls = scannedWalls.length > 0 ? scannedWalls : createRectangularWalls(width, depth);
 
   return {
     id: `api-room-${item.roomId}`,
@@ -502,9 +460,9 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
       environment: "bright-neutral-studio",
     },
     walls,
-    doors: toOpenings(item.openings, "door", "현관", width, depth, walls),
-    windows: toOpenings(item.openings, "window", "창문", width, depth, walls),
-    furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth, walls)),
+    doors: toOpenings(item.openings, "door", width, depth, walls, scannedWalls),
+    windows: toOpenings(item.openings, "window", width, depth, walls, scannedWalls),
+    furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth)),
   };
 }
 
@@ -548,6 +506,7 @@ function toWallSegment(
     end: { x: wall.end.x - roomWidth / 2, z: wall.end.z - roomDepth / 2 },
     height: wall.height || 2.4,
     thickness: wall.thickness || 0.12,
+    ...(wall.thickness > 0 ? {} : { lineIsInnerFace: true }),
     material: {
       color: "#f6f3ee",
       roughness: 0.82,
@@ -555,26 +514,24 @@ function toWallSegment(
   };
 }
 
+const OPENING_LABELS = { door: "현관", window: "창문" } as const;
+
 // Picks every opening of `type` (a room can have more than one door or
 // window) rather than just the first — the old `.find()`-based version
-// silently dropped every opening past the first match of each type. Falls
-// back to a single synthesized opening only when none exist at all, so demo
-// rooms without real opening data still render something reasonable.
+// silently dropped every opening past the first match of each type. A room
+// without any stays without: a made-up door would block furniture in the wrong
+// place and hide the "no door information" warning.
 function toOpenings(
   openings: SampleRoomApiItem["openings"],
   type: "door" | "window",
-  label: string,
   roomWidth: number,
   roomDepth: number,
   walls: WallSegment[],
+  scannedWalls: WallSegment[],
 ): Opening[] {
   const matches = openings.filter((opening) => opening.type === type);
 
-  if (matches.length === 0) {
-    return [toOpening(defaultOpening(type, roomWidth), label, roomWidth, roomDepth, walls)];
-  }
-
-  return matches.map((opening, index) => toOpening(opening, label, roomWidth, roomDepth, walls, index));
+  return matches.map((opening, index) => toOpening(opening, OPENING_LABELS[type], roomWidth, roomDepth, walls, scannedWalls, index));
 }
 
 // The backend only ever sends a symbolic wall side ("north"/"east"/...) plus a
@@ -665,16 +622,13 @@ function snapToWall(
   return { position: { x: chosen.x, z: chosen.z }, rotationY: chosen.rotationY, wallId: chosen.wallId };
 }
 
-function defaultOpening(type: "door" | "window", roomWidth: number): SampleRoomApiItem["openings"][number] {
-  return {
-    id: type === "door" ? "door-main" : "window-main",
-    type,
-    wall: type === "door" ? "south" : "north",
-    offset: type === "door" ? roomWidth * 0.25 : roomWidth * 0.65,
-    width: type === "door" ? 0.8 : 1.4,
-    height: type === "door" ? 2.1 : 1.2,
-    sillHeight: type === "door" ? null : 0.9,
-  };
+/** A door or window on one of `walls`, exactly as the same opening looks after it was saved and loaded again. */
+export function createWallOpening(
+  opening: SampleRoomApiItem["openings"][number],
+  room: { width: number; depth: number; walls: WallSegment[] },
+  index = 0,
+): Opening {
+  return toOpening(opening, OPENING_LABELS[opening.type === "door" ? "door" : "window"], room.width, room.depth, room.walls, room.walls, index);
 }
 
 function toOpening(
@@ -683,9 +637,10 @@ function toOpening(
   roomWidth: number,
   roomDepth: number,
   walls: WallSegment[],
+  scannedWalls: WallSegment[],
   index = 0,
 ): Opening {
-  const idealizedPosition = openingPosition(opening.wall, opening.offset, roomWidth, roomDepth, walls);
+  const idealizedPosition = openingPosition(opening.wall, opening.offset, roomWidth, roomDepth, scannedWalls);
   const snapped = snapToWall(idealizedPosition, walls, opening.width / 2, opening.wall);
 
   return {
@@ -721,14 +676,18 @@ function toOpening(
 // fall back to the previous perfect-rectangle math; `snapToWall()` in the
 // caller then corrects that idealized guess against the real wall geometry
 // same as before.
+//
+// `scannedWalls` must hold only the walls the backend sent. The rectangle walls
+// synthesized for wall-less rooms are also named "south"/"west" but start from
+// the far corner, so matching them here would mirror the opening.
 function openingPosition(
   wall: string,
   offset: number,
   roomWidth: number,
   roomDepth: number,
-  walls: WallSegment[],
+  scannedWalls: WallSegment[],
 ) {
-  const matched = walls.find((candidate) => candidate.id === wall);
+  const matched = scannedWalls.find((candidate) => candidate.id === wall);
   if (matched) {
     const dx = matched.end.x - matched.start.x;
     const dz = matched.end.z - matched.start.z;
@@ -761,7 +720,6 @@ function toFurniture(
   item: SampleRoomApiItem["furniture"][number],
   roomWidth: number,
   roomDepth: number,
-  walls: WallSegment[],
 ): Furniture {
   const normalizedItem = normalizeBackendFurnitureApiItem(item);
   const category = toFurnitureCategory(normalizedItem.type);
@@ -777,10 +735,10 @@ function toFurniture(
   const collectorAppearance = collectorAppearanceById[normalizedItem.id.replace(/^studio-/, "collector-")];
   const color = collectorAppearance?.color ?? colorByCategory(category);
   const rotationY = normalizeRotation(item.rotation);
-  const rawPosition = { x: item.position.x - roomWidth / 2, z: item.position.z - roomDepth / 2 };
 
   const wallMounted = item.mount === "WALL" && typeof item.elevation === "number" && Number.isFinite(item.elevation);
-  const furniture: Furniture = {
+  // 스캔·저장된 위치를 그대로 보여준다. 겹치거나 방을 벗어난 가구는 옮기지 않고 편집 화면에서 표시만 한다.
+  return {
     id: normalizedItem.id,
     name: normalizedItem.label || (fixtureType ? FIXTURE_LABELS[fixtureType] : normalizedItem.type),
     category,
@@ -794,7 +752,7 @@ function toFurniture(
       depth: item.depth,
       height: item.height,
     },
-    position: rawPosition,
+    position: { x: item.position.x - roomWidth / 2, z: item.position.z - roomDepth / 2 },
     rotationY,
     color,
     material: collectorAppearance?.material ?? {
@@ -810,16 +768,6 @@ function toFurniture(
     ...(fixtureType ? { recommendationLocked: true } : {}),
     ...(wallMounted ? { mount: "WALL" as const, elevation: item.elevation as number } : {}),
   };
-  // 붙박이 설비는 스캔 위치가 사실이라 화면 쪽에서 다시 clamp하지 않는다.
-  if (immovable) return furniture;
-  const position = clampFurniturePositionToRoom(
-    { width: roomWidth, depth: roomDepth, walls },
-    furniture.dimensions,
-    rawPosition,
-    rotationY,
-    resolveFurnitureLocalFootprint(furniture),
-  );
-  return position ? { ...furniture, position } : furniture;
 }
 
 function toFurnitureCategory(type: string): FurnitureCategory {
@@ -924,7 +872,6 @@ function colorByCategory(category: FurnitureCategory): string {
   return colors[category];
 }
 
-
 export type BackendFurnitureApiItem = SampleRoomApiItem["furniture"][number];
 
 export function normalizeBackendFurnitureApiItem(
@@ -949,6 +896,6 @@ export function applyBackendFurnitureToLayout(
   return {
     ...layout,
     furniture: normalizeBackendFurnitureApiItems(furniture)
-      .map((item) => toFurniture(item, layout.width, layout.depth, layout.walls)),
+      .map((item) => toFurniture(item, layout.width, layout.depth)),
   };
 }

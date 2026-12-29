@@ -8,7 +8,7 @@ class FurnitureInstallationPolicyTest {
  private Furniture item(String variant,String id){var p=GeneratedFurnitureCatalog.get().products().stream().filter(v->v.getVariantId().equals(variant)).findFirst().orElseThrow();return new Furniture(id,p.getType(),p.getName(),p.getWidth(),p.getDepth(),p.getHeight(),new Position(3,3),0,FurnitureStatus.RECOMMENDED,p.getProductId(),p.getStyleTags(),variant);}
  private Room room(){return new Room(null,6,6,2.7,"meter",List.of(),List.of());}
  @Test void cornerWindowTreatmentsFitWithoutFloorFurnitureInset(){
-  var r=new Room(null,6,6,2.7,"meter",List.of(new Opening("corner","window","north",0,2,1.2,.9)),List.of());
+  var r=new Room(null,6,6,2.7,"meter",List.of(new Opening("corner","window","south",1,2,1.2,.9)),List.of());
   for(var variant:List.of("curtain-fabric","blind-wood")){
    var installed=FurnitureInstallationPolicy.windowCandidate(r,item(variant,"treatment"),r.getOpenings().getFirst());
    assertThat(installed).isNotNull();
@@ -36,7 +36,7 @@ class FurnitureInstallationPolicyTest {
 
  @Test void installedLampHeightBlocksAWindowEvenWhenItsOwnModelIsShort(){
   var desk=item("desk-compact","desk");var lamp=item("lamp-table","lamp");desk.setPosition(new Position(3,5.6));lamp.setPosition(new Position(3,5.6));
-  var withWindow=new Room(null,6,6,2.7,"meter",List.of(new Opening("window","window","north",2,2,1.2,.9)),List.of());
+  var withWindow=new Room(null,6,6,2.7,"meter",List.of(new Opening("window","window","south",3,2,1.2,.9)),List.of());
   assertThat(new ValidationService().validate(withWindow,List.of(desk)).isWindowClearance()).isTrue();
   assertThat(new ValidationService().validate(withWindow,List.of(desk,lamp)).isWindowClearance()).isFalse();
  }

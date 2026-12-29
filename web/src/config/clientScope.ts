@@ -1,3 +1,5 @@
+import { createUuid } from "./uuid";
+
 export const CLIENT_ID_HEADER = "X-RoomFit-Client-Id";
 export const BROWSER_CLIENT_ID_KEY = "roomfit:browserClientId:v1";
 export const ACTIVE_CLIENT_SCOPE_KEY = "roomfit:activeClientScope:v1";
@@ -49,12 +51,12 @@ export function getStoredBrowserClientId(
 
 export function getOrCreateBrowserClientId(
   storage: ClientScopeStorage = localStorage,
-  createUuid: () => string = () => crypto.randomUUID(),
+  createId: () => string = createUuid,
 ): string {
   const existing = getStoredBrowserClientId(storage);
   if (existing) return existing;
 
-  const clientId = normalizeClientId(createUuid());
+  const clientId = normalizeClientId(createId());
   if (!clientId) throw new Error("브라우저 Client ID를 생성하지 못했습니다.");
   storage.setItem(BROWSER_CLIENT_ID_KEY, clientId);
   return clientId;

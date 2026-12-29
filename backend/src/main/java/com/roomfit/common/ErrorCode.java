@@ -37,6 +37,8 @@ public enum ErrorCode {
     INVALID_REQUEST_BODY(HttpStatus.BAD_REQUEST, "요청 본문이 올바르지 않습니다."),
     ROOM_DELETE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "ROOMPLAN으로 업로드한 방만 삭제할 수 있습니다."),
     ROOM_COPY_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "샘플 방만 복제할 수 있습니다."),
+    WORKSPACE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "샘플 방은 복사한 뒤 편집본을 저장할 수 있습니다."),
+    WORKSPACE_CONFLICT(HttpStatus.CONFLICT, "다른 곳에서 먼저 저장한 배치가 있습니다."),
     CLIENT_ID_REQUIRED(HttpStatus.BAD_REQUEST, "X-RoomFit-Client-Id 헤더가 필요합니다."),
     INVALID_CLIENT_ID(HttpStatus.BAD_REQUEST, "X-RoomFit-Client-Id는 UUID 형식이어야 합니다."),
     PAIRING_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "유효하지 않거나 만료된 코드입니다."),

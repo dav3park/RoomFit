@@ -1,6 +1,7 @@
 import { createRectangularWalls } from "../api/rooms";
 import { CUSTOM_ROOM_BACKEND_FINGERPRINT_KEY } from "../api/customRoomBackend";
 import type { RoomLayout } from "../types";
+import { buildOpening, placeOpenings, type OpeningForm } from "./wallOpenings";
 
 export const CUSTOM_ROOM_LAYOUT_ID = "custom-room-draft";
 
@@ -17,12 +18,16 @@ export interface CustomRoomFormValues {
   name: string;
   width: string;
   depth: string;
+  /** In the walls "north" (the top one on the plan), "east", "south" and "west". */
+  openings?: OpeningForm[];
 }
 
 export interface CustomRoomFormErrors {
   name?: string;
   width?: string;
   depth?: string;
+  /** By opening id. */
+  openings?: Record<string, string>;
 }
 
 export type CustomRoomResult =
@@ -60,6 +65,16 @@ export function createCustomRoom(values: CustomRoomFormValues): CustomRoomResult
     return { success: false, errors };
   }
 
+  const openings = values.openings ?? [];
+  const walls = createRectangularWalls(width, depth);
+  const placed = placeOpenings(openings, walls);
+  if (Object.keys(placed.errors).length > 0) {
+    return { success: false, errors: { openings: placed.errors } };
+  }
+
+  const wallOpenings = (type: OpeningForm["type"]) => openings
+    .filter((opening) => opening.type === type)
+    .map((opening, index) => buildOpening(opening, placed.spans[opening.id], walls.find(({ id }) => id === opening.wall)!, { width, depth }, index));
   const maxDimension = Math.max(width, depth);
   const layout: RoomLayout = {
     id: CUSTOM_ROOM_LAYOUT_ID,
@@ -92,9 +107,9 @@ export function createCustomRoom(values: CustomRoomFormValues): CustomRoomResult
       },
       environment: "bright-neutral-studio",
     },
-    walls: createRectangularWalls(width, depth),
-    doors: [],
-    windows: [],
+    walls,
+    doors: wallOpenings("door"),
+    windows: wallOpenings("window"),
     furniture: [],
   };
 

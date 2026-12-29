@@ -353,7 +353,7 @@ class LlmLayoutFeedbackMvpTest {
 
     private Room roomWithDoorCoveringTheFloor() {
         return new Room(null, 2.0, 0.7, 2.4, "meter",
-                List.of(new Opening("door-1", "door", "south", 0, 2.0, 2.0, null)), List.of());
+                List.of(new Opening("door-1", "door", "north", 1.0, 2.0, 2.0, null)), List.of());
     }
 
     private AgentContext context() {

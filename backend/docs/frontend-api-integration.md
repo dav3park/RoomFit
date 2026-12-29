@@ -45,6 +45,8 @@ http://localhost:8080
 - FURNITURE_ARRAY_MISMATCH
 - PRODUCT_NOT_FOUND
 - ROOM_NOT_FOUND
+- WORKSPACE_CONFLICT
+- WORKSPACE_NOT_ALLOWED
 - LAYOUT_NOT_FOUND
 - ALREADY_CONFIRMED
 - UNSUPPORTED_FEEDBACK_INTENT
@@ -134,14 +136,18 @@ POST /api/rooms/upload
 RoomPlan iOS App에서 생성한 방 JSON을 백엔드에 저장하고 roomId를 발급받습니다.
 응답의 name은 백엔드가 부여하는 방 표시 이름입니다.
 프론트는 name을 고정 문자열로 가정하지 말고 응답값을 그대로 표시해야 합니다.
-스캔 오차가 있으면 백엔드는 업로드 단계에서만 기존 strict validator를 사용해
-가구를 안전한 위치로 재배치하거나 제외할 수 있습니다. 이 경우 additive
-`importStatus`와 `importWarnings`를 반환합니다. 기존 앱은 이 필드를 무시해도 됩니다.
+백엔드는 스캔한 가구를 옮기거나 돌리거나 빼지 않습니다. 다른 가구와 겹치면 `FURNITURE_OVERLAP`,
+방 범위를 벗어나면 `FURNITURE_OUT_OF_BOUNDS`를 `importWarnings`에 담아 알리기만 합니다.
+이전 버전에서 올린 방에는 위치가 옮겨졌다는 `FURNITURE_REPOSITIONED` 계열 경고가 남아 있을 수 있습니다.
 UUID client isolation을 사용하는 앱은 `X-RoomFit-Client-Id` header를 함께 보내야 하며,
 현재 RoomPlan은 header가 없으면 legacy scope로 업로드됩니다.
 
 가구 width/depth는 회전하지 않은 가구 자체의 크기이며 schemaVersion: 2를 함께 보냅니다.
 schemaVersion이 없으면 구버전 앱으로 보고, 앱 스캔 가구 중 90°/270°인 것만 서버가 변환합니다.
+
+openings[].offset은 벽 시작점(walls[].start)에서 문/창문의 가운데까지의 거리입니다.
+openings[].wall은 walls[].id를 먼저 찾고, 맞는 벽이 없는 옛 데이터에서만 north(z=0), south(z=depth),
+west(x=0), east(x=width)로 보고 x=0 또는 z=0에서부터 잽니다.
 
 Request
 {
@@ -233,6 +239,37 @@ Response
   },
   "error": null
 }
+4-1. 작업실 편집본 조회·저장
+GET /api/rooms/{roomId}/workspace
+PUT /api/rooms/{roomId}/workspace
+용도
+
+웹 작업실의 편집본을 방마다 하나씩 저장합니다. 서버는 layout을 해석하지 않고 받은 그대로 돌려줍니다.
+겹치거나 방을 벗어난 가구가 있어도 저장합니다. 스캔 원본인 방 데이터는 바뀌지 않습니다.
+방을 삭제하면 편집본도 삭제됩니다.
+
+GET Response (저장한 적이 없으면 version은 0, updatedAt과 layout은 null)
+{
+  "success": true,
+  "data": {
+    "version": 3,
+    "updatedAt": "2026-12-29T01:59:00Z",
+    "layout": { "id": "api-room-1", "walls": [], "furniture": [] }
+  },
+  "error": null
+}
+PUT Request
+{
+  "baseVersion": 3,
+  "layout": { "id": "api-room-1", "walls": [], "furniture": [] }
+}
+baseVersion에는 편집을 시작할 때 받은 version을 보냅니다. 저장한 적이 없으면 0입니다.
+성공하면 새 version과 updatedAt을 반환하고 layout은 null입니다.
+
+- 400 INVALID_REQUEST_BODY: baseVersion이 없거나, layout에 walls·furniture 배열이 없거나, 100만 자를 넘습니다.
+- 403 WORKSPACE_NOT_ALLOWED: 샘플 방입니다.
+- 404 ROOM_NOT_FOUND: 방이 없거나 접근할 수 없습니다.
+- 409 WORKSPACE_CONFLICT: 다른 곳에서 먼저 저장했습니다. 덮어쓰지 말고 다시 조회해 사용자가 고르게 합니다.
 5. 스타일 이미지 목록 조회
 GET /api/styles/images
 용도

@@ -9,7 +9,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,26 +34,24 @@ class RoomPlanImportControllerTest {
                 .andExpect(jsonPath("$.data.importStatus").value("ACCEPTED_WITH_WARNINGS"))
                 .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("ROOM_WALL_DIMENSION_NORMALIZED")))
                 .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("ZERO_WALL_THICKNESS_ACCEPTED")))
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_REPOSITIONED")))
-                .andExpect(jsonPath("$.data.importWarnings[?(@.code == 'FURNITURE_REPOSITIONED')][0].adjustmentMeters",
-                        notNullValue()))
+                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_OVERLAP")))
                 .andReturn().getResponse().getContentAsString();
 
         int roomId = ((Number) JsonPath.read(response, "$.data.roomId")).intValue();
         mockMvc.perform(get("/api/rooms/{roomId}", roomId).header("X-RoomFit-Client-Id", CLIENT_A))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_REPOSITIONED")));
+                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_OVERLAP")));
         mockMvc.perform(get("/api/rooms/{roomId}", roomId).header("X-RoomFit-Client-Id", CLIENT_B))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void scanFurnitureOutsideOriginalBounds_isRepositionedWithoutRelaxingStrictValidation() throws Exception {
+    void scanFurnitureOutsideOriginalBounds_isOnlyFlagged() throws Exception {
         mockMvc.perform(post("/api/rooms/upload")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(scanFixture().replace("\"z\":1.015", "\"z\":0.90")))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_REPOSITIONED")));
+                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_OUT_OF_BOUNDS")));
     }
 
     @Test
@@ -72,20 +69,6 @@ class RoomPlanImportControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_FURNITURE_TYPE"));
-    }
-
-    @Test
-    void furnitureThatCannotFitInAnyRotation_isExcludedButRoomUploadSucceeds() throws Exception {
-        mockMvc.perform(post("/api/rooms/upload")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"room":{"width":3,"depth":3,"height":2},"furniture":[
-                                  {"id":"too-large","type":"bed","width":4,"depth":4,"height":0.5,
-                                   "position":{"x":1,"z":1}}]}
-                                """))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.furniture.length()").value(0))
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItem("FURNITURE_UNPLACED")));
     }
 
     @Test

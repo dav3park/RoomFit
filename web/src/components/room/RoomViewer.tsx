@@ -11,7 +11,7 @@ import Wall from "./Wall";
 import Window from "./Window";
 import { entranceViewCamera } from "./roomViewGeometry";
 import FadeGroup from "./FadeGroup";
-import { occludingWallIds, wallOutwardNormals } from "./occludingWalls";
+import { measuredWallDrawings, occludingWallIds, wallOutwardNormals } from "./occludingWalls";
 import { resolveFurnitureInstallations } from "../../geometry/furnitureInstallation";
 import { placementPolicy } from "../../config/furniturePlacementPolicy";
 import { computeLocalValidationIssues } from "../../geometry/liveValidation";
@@ -83,7 +83,7 @@ export function RoomViewer({
         dpr={[1, 2]}
         // preserveDrawingBuffer keeps the last-rendered frame in the canvas's
         // backbuffer instead of it being cleared right after compositing —
-        // without it, canvas.toDataURL() (see ManageFurniture.tsx's room
+        // without it, canvas.toDataURL() (see LayoutConfirm.tsx's
         // thumbnail capture) can grab a blank/black frame depending on
         // exactly when the browser decides to swap buffers relative to the
         // capture call.
@@ -129,7 +129,6 @@ export function RoomViewer({
                 selectOnClick={selectOnClick}
                 directDrag={directDrag}
                 item={item}
-                room={room}
                 isSelected={selectedFurnitureId === item.id}
                 canTransform={showEditingHelpers && !anchored}
                 showSelectionIndicator={showEditingHelpers && !anchored}
@@ -283,6 +282,11 @@ function RoomShell({
   fadeOccludingWalls: boolean;
 }) {
   const wallFacings = useMemo(() => wallOutwardNormals(room), [room]);
+  const wallDrawings = useMemo(() => measuredWallDrawings(room, wallFacings), [room, wallFacings]);
+  const wallOffset = (wallId: string | undefined): [number, number, number] => {
+    const shift = wallId === undefined ? undefined : wallDrawings.get(wallId)?.shift;
+    return [shift?.x ?? 0, 0, shift?.z ?? 0];
+  };
   const [fadedWallIds, setFadedWallIds] = useState<ReadonlySet<string>>(() => new Set());
   const fadedRef = useRef(fadedWallIds);
   const viewDirection = useMemo(() => new THREE.Vector3(), []);
@@ -310,10 +314,18 @@ function RoomShell({
         const wallWindows = room.windows.filter((opening) => opening.wallId === wall.id);
         return (
           <FadeGroup key={wall.id} opacity={faded ? OCCLUDING_WALL_OPACITY : 1}>
-            <Wall wall={wall} doors={room.doors} windows={room.windows} />
-            {wallWindows.map((opening) => (
-              <Window key={opening.id} opening={opening} wallHeight={room.height ?? 2.4} />
-            ))}
+            <group position={wallOffset(wall.id)}>
+              <Wall
+                wall={wall}
+                doors={room.doors}
+                windows={room.windows}
+                extendStart={wallDrawings.get(wall.id)?.extendStart}
+                extendEnd={wallDrawings.get(wall.id)?.extendEnd}
+              />
+              {wallWindows.map((opening) => (
+                <Window key={opening.id} opening={opening} wallHeight={room.height ?? 2.4} />
+              ))}
+            </group>
           </FadeGroup>
         );
       })}
@@ -324,7 +336,9 @@ function RoomShell({
           <Window key={opening.id} opening={opening} wallHeight={room.height ?? 2.4} />
         ))}
       {room.doors.map((opening) => (
-        <Door key={opening.id} opening={opening} wallThickness={wallThicknessFor(opening.wallId, room.walls)} />
+        <group key={opening.id} position={wallOffset(opening.wallId)}>
+          <Door opening={opening} wallThickness={wallThicknessFor(opening.wallId, room.walls)} />
+        </group>
       ))}
     </group>
   );

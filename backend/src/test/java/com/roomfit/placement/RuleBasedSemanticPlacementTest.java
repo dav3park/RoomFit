@@ -108,8 +108,8 @@ class RuleBasedSemanticPlacementTest {
 
     @Test
     void openingBlockedWallFallsThroughToAnotherWall() {
-        Opening southDoor = new Opening("door-1", "door", "south", 0, 10, 2.1, null);
-        Room room = room(List.of(southDoor), List.of());
+        Opening northDoor = new Opening("door-1", "door", "north", 5, 10, 2.1, null);
+        Room room = room(List.of(northDoor), List.of());
         Furniture wardrobe = furnitureByType(
                 recommend(room, List.of("wardrobe"), List.of("wardrobe-hinged")), "wardrobe");
 
@@ -129,8 +129,8 @@ class RuleBasedSemanticPlacementTest {
 
     @Test
     void curtainBlindUsesWindowCandidateWithNormalSillHeight() {
-        Opening northWindow = new Opening("window-1", "window", "north", 4.0, 2.0, 1.2, 0.9);
-        Room room = room(List.of(northWindow), List.of());
+        Opening southWindow = new Opening("window-1", "window", "south", 5.0, 2.0, 1.2, 0.9);
+        Room room = room(List.of(southWindow), List.of());
 
         Furniture blind = furnitureByType(
                 recommend(room, List.of("curtain_blind"), List.of("blind-roller")),

@@ -10,7 +10,7 @@ import {
 import { clearanceZonesWorld } from "./clearance";
 import { obbOverlap, worldCorners } from "./obb";
 import type { Furniture, RoomLayout } from "../types";
-import { isImmovableFixture } from "../config/fixtureType";
+import { isImmovableFixture, normalizeFixtureType } from "../config/fixtureType";
 
 /**
  * Client-side mirror of the backend's per-furniture `ValidationIssue` (Java) —
@@ -166,12 +166,19 @@ function isStrictStack(first: Furniture, second: Furniture): boolean {
 function isCollisionExempt(first: Furniture, second: Furniture): boolean {
   // 하부장과 거기 박힌 싱크대·가스레인지처럼 붙박이 설비끼리는 원래 한 덩어리라 겹쳐도 충돌이 아니다.
   if (isImmovableFixture(first) && isImmovableFixture(second)) return true;
+  // 가스레인지는 옮길 수 있는 가전이지만 조리대에 얹혀 스캔되므로 하부장·싱크대와 겹치는 게 정상이다.
+  if (isCooktopOnCounter(first, second) || isCooktopOnCounter(second, first)) return true;
   const firstType = normalizeCanonicalFurnitureType(first.sourceType ?? first.category);
   const secondType = normalizeCanonicalFurnitureType(second.sourceType ?? second.category);
   // 의자는 책상·테이블 아래로 밀어 넣어 두는 게 보통이라 일부 겹쳐도 충돌이 아니다(백엔드와 동일).
   const tuckSurfaces: ReadonlySet<string> = new Set(["desk", "multi_table"]);
   return (secondType === "desk_chair" && tuckSurfaces.has(firstType ?? ""))
     || (firstType === "desk_chair" && tuckSurfaces.has(secondType ?? ""));
+}
+
+function isCooktopOnCounter(cooktop: Furniture, counter: Furniture): boolean {
+  const surface = normalizeFixtureType(counter.sourceType);
+  return normalizeFixtureType(cooktop.sourceType) === "stove" && (surface === "base_cabinet" || surface === "sink");
 }
 
 function resolveSupportPair(supporter: Furniture, dependent: Furniture): [Furniture, Furniture] | null {

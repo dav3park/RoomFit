@@ -1,4 +1,4 @@
-import { normalizeBackendRoomId } from "../api/agentContextRequest";
+import { normalizeBackendRoomId } from "./backendRoomId";
 import { CUSTOM_ROOM_BACKEND_FINGERPRINT_KEY } from "../api/customRoomBackend";
 import { uploadRoomLayout } from "../api/rooms";
 import type { RoomLayout } from "../types";
@@ -21,6 +21,7 @@ import {
 } from "./clientScope";
 import { hasConfirmedLayout } from "./confirmedLayouts";
 import { saveBrowserRoomOrigin } from "./browserRoomOrigins";
+import { createUuid } from "./uuid";
 
 const ROOM_SETUP_SESSION_KEY = "roomfit:roomSetupSession";
 const RECOMMENDATION_RESULT_KEY = "roomfit:recommendationResult";
@@ -71,7 +72,7 @@ export interface PreparedRoomSetup {
 export function beginNewRoomSetup(
   storage: SetupStorage = localStorage,
   browserSession: SetupStorage = sessionStorage,
-  sessionId = createSessionId(),
+  sessionId = createUuid(),
 ): RoomSetupSession {
   TEMPORARY_LOCAL_KEYS.forEach((key) => storage.removeItem(key));
   SETUP_VISITED_KEYS.forEach((key) => browserSession.removeItem(key));
@@ -188,15 +189,6 @@ export function completeRoomSetupSession(
   browserSession.removeItem(RECOMMENDATION_RESULT_KEY);
 }
 
-export function getSelectedRoomIdForSetup(
-  storage: Pick<SetupStorage, "getItem"> = localStorage,
-  browserSession: SetupStorage = sessionStorage,
-): string {
-  const session = readRoomSetupSession(browserSession);
-  const selectedRoomId = storage.getItem("roomfit:selectedRoomId");
-  return session?.roomLayoutId && selectedRoomId === session.roomLayoutId ? selectedRoomId : "";
-}
-
 export function restoreRoomPreferencesForSetup(
   roomLayoutId: string,
   mode: RoomSetupMode,
@@ -208,6 +200,10 @@ export function restoreRoomPreferencesForSetup(
   applyPreferencesToStorage(preferences, storage);
 }
 
+export class RoomNotSelectedError extends Error {
+  readonly name = "RoomNotSelectedError";
+}
+
 export async function prepareSelectedRoomForManagement(
   storage: SetupStorage = localStorage,
   browserSession: SetupStorage = sessionStorage,
@@ -216,7 +212,7 @@ export async function prepareSelectedRoomForManagement(
   const room = readSelectedRoomLayout(storage.getItem("roomfit:selectedRoomLayout"));
   const selectedRoomLayoutId = storage.getItem("roomfit:selectedRoomId");
   if (!room || !selectedRoomLayoutId || room.id !== selectedRoomLayoutId) {
-    throw new Error("먼저 방을 선택해 주세요.");
+    throw new RoomNotSelectedError();
   }
 
   const existingRoomId = normalizeBackendRoomId(storage.getItem("roomfit:backendRoomId"));
@@ -278,10 +274,6 @@ function readSelectedRoomLayout(raw: string | null): RoomLayout | null {
   } catch {
     return null;
   }
-}
-
-function createSessionId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `setup-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

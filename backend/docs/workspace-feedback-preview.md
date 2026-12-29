@@ -46,7 +46,7 @@ export ROOMFIT_LLM_FEEDBACK_TIMEOUT_MS=15000
 ```
 
 Java 21을 이미 기본으로 사용하는 다른 환경에서는 `./gradlew bootRun`이면 된다.
-기본 서버 포트는 현재 `application.yml` 기준 10000이다. 같은 터미널에서 서버를 실행해야
+기본 서버 포트는 `application.yml` 기준 8080이다(Docker 이미지는 10000). 같은 터미널에서 서버를 실행해야
 이 환경변수를 받으며, 설정을 바꿨다면 서버를 재시작한다. `.env` 파일은 자동으로 읽지 않는다.
 
 ### 현재 EC2 배포

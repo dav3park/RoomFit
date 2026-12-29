@@ -8,6 +8,7 @@ import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.FurnitureStatus;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -533,14 +534,7 @@ public class DeterministicFeedbackExecutor {
     }
 
     private Position openingPosition(Opening opening, Room room) {
-        double center = opening.getOffset() + opening.getWidth() / 2.0;
-        return switch (opening.getWall()) {
-            case "north" -> new Position(center, room.getDepth());
-            case "south" -> new Position(center, 0);
-            case "east" -> new Position(room.getWidth(), center);
-            case "west" -> new Position(0, center);
-            default -> new Position(0, 0);
-        };
+        return OpeningGeometry.of(room, opening).map(OpeningGeometry::center).orElse(new Position(0, 0));
     }
 
     private String targetFailureReason(TargetResolutionStatus status, boolean reference) {

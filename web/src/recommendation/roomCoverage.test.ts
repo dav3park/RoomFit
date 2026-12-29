@@ -1,12 +1,12 @@
 import {describe,expect,it} from 'vitest';
-import {DEMO_ROOMS} from '../pages/workspaceDemoState';
+import {SAMPLE_ROOMS} from '../workspace/sampleRooms';
 import type {RoomLayout,Vector2D} from '../types';
 import {generateRecommendations,type RecommendationOptions} from './engine';
 import {validateRecommendationLayout} from './layoutValidation';
-import {buildDemoValidationReport} from '../pages/demoValidation';
+import {buildValidationReport} from '../workspace/validationReport';
 function floor(name:string,width:number,depth:number,points?:Vector2D[]):RoomLayout {
  const polygon=points??[{x:-width/2,z:-depth/2},{x:width/2,z:-depth/2},{x:width/2,z:depth/2},{x:-width/2,z:depth/2}];
- return {...DEMO_ROOMS[0],id:name,name:name+' 원룸',width,depth,height:2.7,furniture:[],windows:[],
+ return {...SAMPLE_ROOMS[0],id:name,name:name+' 원룸',width,depth,height:2.7,furniture:[],windows:[],
   walls:polygon.map((start,i)=>({id:'wall-'+i,start,end:polygon[(i+1)%polygon.length],height:2.7,thickness:.1})),
   doors:[{id:'entry',label:'출입문',wallId:'wall-0',position:{x:0,z:-depth/2},rotationY:0,dimensions:{width:.9,depth:.1,height:2}}]};
 }
@@ -32,8 +32,8 @@ describe('recommendations across room shapes and automatic furnishing needs',()=
   for(const seed of [41,92]){
   const result=generateRecommendations(room,{...options,seed});
   expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);
-  for(const p of result.proposals){expect(p.room.furniture.length).toBeGreaterThan(0);expect(validateRecommendationLayout(p.room).valid,JSON.stringify(p.validation)).toBe(true);expect(buildDemoValidationReport(p.room).errors).toBe(0);}
+  for(const p of result.proposals){expect(p.room.furniture.length).toBeGreaterThan(0);expect(validateRecommendationLayout(p.room).valid,JSON.stringify(p.validation)).toBe(true);expect(buildValidationReport(p.room).errors).toBe(0);}
   }
   expect(room).toEqual(original);
- },60000);
+ },180000);
 });

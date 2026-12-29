@@ -3,10 +3,8 @@ import {
   applyPreferencesToStorage,
   getRoomPreferences,
   getRoomPreferredColorTone,
-  hasRoomPreferences,
   normalizeRoomPreferences,
   saveRoomPreferences,
-  shouldClearInitialPreferences,
 } from "../roomPreferences";
 import { readPreferredColorTone } from "../preferredColorTone";
 
@@ -77,27 +75,6 @@ describe("roomPreferences", () => {
       style: "midcentury",
       additionalFurnitureIds: ["desk", "lamp"],
     });
-  });
-
-  it("keeps room preferences isolated", () => {
-    const storage = new MemoryStorage();
-    saveRoomPreferences("room-a", {
-      purpose: "work",
-      palette: "ivory",
-      style: "minimal",
-      additionalFurnitureIds: ["desk"],
-    }, storage);
-    saveRoomPreferences("room-b", {
-      purpose: "rest",
-      palette: "green",
-      style: "natural",
-      additionalFurnitureIds: ["plant"],
-    }, storage);
-
-    expect(getRoomPreferences("room-a", storage).palette).toBe("ivory");
-    expect(getRoomPreferences("room-b", storage).palette).toBe("green");
-    expect(hasRoomPreferences("room-a", storage)).toBe(true);
-    expect(hasRoomPreferences("missing-room", storage)).toBe(false);
   });
 
   it("resolves each selected room's own preferred color tone", () => {
@@ -187,12 +164,5 @@ describe("roomPreferences", () => {
     applyPreferencesToStorage(getRoomPreferences("room-a", storage), storage);
 
     expect(readPreferredColorTone(storage)).toBe("brown");
-  });
-
-  it("clears only a new first visit, not a restored room or later revisit", () => {
-    expect(shouldClearInitialPreferences(false, false)).toBe(true);
-    expect(shouldClearInitialPreferences(false, true)).toBe(false);
-    expect(shouldClearInitialPreferences(true, false)).toBe(false);
-    expect(shouldClearInitialPreferences(true, true)).toBe(false);
   });
 });

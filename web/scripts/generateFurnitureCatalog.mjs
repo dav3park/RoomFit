@@ -100,7 +100,7 @@ const SUPPORTED_GEOMETRIES = new Set([
 
 const args = parseArgs(process.argv.slice(2));
 const sourceRoot = path.resolve(WEB_ROOT, args.source ?? "src/data/furniture");
-const backendRoot = path.resolve(WEB_ROOT, args.backendRoot ?? "../RoomFit-Backend");
+const backendRoot = path.resolve(WEB_ROOT, args.backendRoot ?? "../backend");
 const sourceVariants = await resolveVariantDirectory(sourceRoot);
 const sourceMaterials = path.join(sourceRoot, "materials.json");
 const placementMetadata=await readJson(path.join(WEB_ROOT,"src/data/furniture/placementMetadata.json"));

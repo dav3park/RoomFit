@@ -1,8 +1,10 @@
 import { placementPolicy } from '../../config/furniturePlacementPolicy';
 import { getProductionFurnitureVisualFootprint } from "../furniture/variants/productionFurnitureCatalog";
-import type { Furniture, Opening, RoomLayout, Size3D, Vector2D, WallSegment } from "../../types";
+import type { Furniture, RoomLayout, Size3D, Vector2D, WallSegment } from "../../types";
 
 export const WALL_CLEARANCE_METERS = 0.02;
+/** Scans are rounded to 1 cm, so furniture against a wall can cross its face slightly. Same as the backend. */
+export const WALL_TOLERANCE_METERS = 0.02;
 export const DEFAULT_WALL_THICKNESS_METERS = 0.12;
 export const BOUNDARY_EPSILON = 1e-9;
 
@@ -44,6 +46,7 @@ export function resolveFurnitureLocalFootprint(furniture: Furniture): FurnitureL
   return nominalLocalFootprint(furniture.dimensions);
 }
 
+/** `rotationY` here is clockwise, like the API's `rotation`: pass the NEGATED value of a `Furniture.rotationY`. */
 export function calculateRotatedFootprint(
   dimensions: Pick<Size3D, "width" | "depth">,
   rotationY: number,
@@ -74,21 +77,34 @@ export function calculateRotatedFootprint(
   };
 }
 
-export function calculateRoomUsableBounds(room: RoomBounds): RoomUsableBounds | null {
+/** How far the wall reaches into the room from its start/end line. */
+export function wallInnerDepth(wall: Pick<WallSegment, "thickness" | "lineIsInnerFace"> | undefined): number {
+  if (wall?.lineIsInnerFace) return 0;
+  return (wall?.thickness || DEFAULT_WALL_THICKNESS_METERS) / 2;
+}
+
+export function calculateRoomUsableBounds(
+  room: RoomBounds,
+  wallClearance = WALL_CLEARANCE_METERS,
+): RoomUsableBounds | null {
   if (!hasFiniteRoom(room)) {
     return null;
   }
 
   const insets = wallInteriorInsets(room);
   const usable = {
-    minX: -room.width / 2 + insets.left + WALL_CLEARANCE_METERS,
-    maxX: room.width / 2 - insets.right - WALL_CLEARANCE_METERS,
-    minZ: -room.depth / 2 + insets.top + WALL_CLEARANCE_METERS,
-    maxZ: room.depth / 2 - insets.bottom - WALL_CLEARANCE_METERS,
+    minX: -room.width / 2 + insets.left + wallClearance,
+    maxX: room.width / 2 - insets.right - wallClearance,
+    minZ: -room.depth / 2 + insets.top + wallClearance,
+    maxZ: room.depth / 2 - insets.bottom - wallClearance,
   };
   return usable.maxX >= usable.minX && usable.maxZ >= usable.minZ ? usable : null;
 }
 
+/**
+ * Whether the footprint is within the wall faces, give or take WALL_TOLERANCE_METERS: scanned furniture stands
+ * right against them. The clamp below still leaves WALL_CLEARANCE_METERS for positions the app chooses.
+ */
 export function isFurnitureInsideRoom(
   room: RoomBounds,
   dimensions: Pick<Size3D, "width" | "depth">,
@@ -99,7 +115,7 @@ export function isFurnitureInsideRoom(
   if (!hasFinitePosition(position)) {
     return false;
   }
-  const usable = calculateRoomUsableBounds(room);
+  const usable = calculateRoomUsableBounds(room, -WALL_TOLERANCE_METERS);
   if (!usable) {
     return false;
   }
@@ -150,7 +166,7 @@ export function moveFurnitureInsideRoom(
     room,
     furniture.dimensions,
     proposedPosition,
-    furniture.rotationY,
+    -furniture.rotationY,
     localFootprint,
   );
   return position ? { ...furniture, position } : furniture;
@@ -173,7 +189,7 @@ export function resizeFurnitureInsideRoom(
     room,
     dimensions,
     furniture.position,
-    furniture.rotationY,
+    -furniture.rotationY,
     localFootprint,
   );
   return position ? { ...resized, position } : resized;
@@ -189,47 +205,10 @@ export function rotateFurnitureInsideRoom(
     room,
     furniture.dimensions,
     furniture.position,
-    proposedRotationY,
+    -proposedRotationY,
     localFootprint,
   );
   return position ? { ...furniture, position, rotationY: proposedRotationY } : furniture;
-}
-
-// RoomPlan's measured room width/depth can be off by a few centimeters, same
-// as an individual piece of furniture. Rescales the room's own walls/openings
-// proportionally so the floor/wall geometry stays consistent with the
-// corrected width/depth instead of just relabeling it, then re-clamps every
-// piece of furniture (scaled to the same proportional position) into the
-// resized room so nothing is left poking through a wall.
-export function resizeRoomInsideBounds(
-  room: RoomLayout,
-  next: Partial<Pick<RoomLayout, "width" | "depth" | "height">>,
-): RoomLayout {
-  const width = next.width ?? room.width;
-  const depth = next.depth ?? room.depth;
-  const height = next.height ?? room.height;
-  const scaleX = room.width > 0 ? width / room.width : 1;
-  const scaleZ = room.depth > 0 ? depth / room.depth : 1;
-  const scalePoint = (point: Vector2D): Vector2D => ({ x: point.x * scaleX, z: point.z * scaleZ });
-  const scaleOpening = (opening: Opening): Opening => ({ ...opening, position: scalePoint(opening.position) });
-
-  const resizedRoom: RoomLayout = {
-    ...room,
-    width,
-    depth,
-    height,
-    floor: room.floor ? { ...room.floor, size: { width, depth } } : room.floor,
-    walls: room.walls.map((wall) => ({ ...wall, start: scalePoint(wall.start), end: scalePoint(wall.end) })),
-    doors: room.doors.map(scaleOpening),
-    windows: room.windows.map(scaleOpening),
-  };
-
-  return {
-    ...resizedRoom,
-    furniture: room.furniture.map((item) => (
-      moveFurnitureInsideRoom(resizedRoom, item, scalePoint(item.position))
-    )),
-  };
 }
 
 export function nominalLocalFootprint(
@@ -256,13 +235,10 @@ function wallInteriorInsets(room: RoomBounds) {
     if (!side) {
       continue;
     }
-    const thickness = wall.thickness && wall.thickness > 0
-      ? wall.thickness
-      : DEFAULT_WALL_THICKNESS_METERS;
     const centerX = (wall.start.x + wall.end.x) / 2;
     const centerZ = (wall.start.z + wall.end.z) / 2;
     const centerOffset = boundaryCenterOffset(side, centerX, centerZ, room.width, room.depth);
-    insets[side] = Math.max(insets[side], Math.max(0, centerOffset + thickness / 2));
+    insets[side] = Math.max(insets[side], Math.max(0, centerOffset + wallInnerDepth(wall)));
   }
   return insets;
 }

@@ -23,16 +23,6 @@ export function isDeskFurniture(item: Pick<Furniture, "category">): boolean {
   return item.category === "desk";
 }
 
-export function hasDeskLoftConflict(
-  selectedIds: readonly string[],
-  furniture: readonly Furniture[] = [],
-): boolean {
-  const activeFurniture = furniture.filter((item) => item.status !== "deleted");
-  const hasLoft = selectedIds.includes(LOFT_DESK_VARIANT_ID) || activeFurniture.some(isLoftDeskFurniture);
-  const hasDesk = selectedIds.includes("desk") || activeFurniture.some((item) => isDeskFurniture(item) && !isLoftDeskFurniture(item));
-  return hasLoft && hasDesk;
-}
-
 export function getFurnitureSelectionBlockReason(
   selectionId: string,
   selectedIds: readonly string[],
@@ -56,16 +46,4 @@ export function getFurnitureSelectionBlockReason(
         : DESK_LOFT_CONFLICT_MESSAGE;
   }
   return null;
-}
-
-export function parseStoredRoomLayout(raw: string | null): Pick<RoomLayout, "furniture" | "windows"> | null {
-  if (!raw) return null;
-  try {
-    const value = JSON.parse(raw) as Partial<RoomLayout>;
-    return Array.isArray(value.furniture) && Array.isArray(value.windows)
-      ? { furniture: value.furniture, windows: value.windows }
-      : null;
-  } catch {
-    return null;
-  }
 }

@@ -212,7 +212,7 @@ class LayoutUpdateControllerTest {
                         .content("""
                                 {
                                   "furniture": [
-                                    { "id": "bed-1", "position": { "x": 0.3802889942396101, "z": 1.0 }, "rotation": 0, "status": "EXISTING" },
+                                    { "id": "bed-1", "position": { "x": 0.3802889942396101, "z": 1.2 }, "rotation": 0, "status": "EXISTING" },
                                     { "id": "desk-1", "position": { "x": 3.0, "z": 1.05 }, "rotation": 0, "status": "EXISTING" },
                                     { "id": "chair-1", "position": { "x": 3.0, "z": 1.85 }, "rotation": 180, "status": "EXISTING" },
                                     { "id": "wardrobe-1", "position": { "x": 5.0, "z": 3.85 }, "rotation": 180, "status": "EXISTING" }
@@ -221,6 +221,34 @@ class LayoutUpdateControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_FURNITURE_POSITION"));
+    }
+
+    @Test
+    void updateLayout_withFurnitureLeftWhereItWasStoredOutside_isAccepted() throws Exception {
+        Long layoutId = createLayout();
+        Layout layout = layoutRepository.findById(layoutId).orElseThrow();
+        java.util.ArrayList<Furniture> furniture = new java.util.ArrayList<>(layout.getFurniture());
+        Furniture current = furniture.getFirst();
+        furniture.set(0, new Furniture(current.getId(), "plant", "코너 식물",
+                0.6005779884792202, 0.6231243531863027, 0.8999999922374311,
+                new Position(0.3802889942396101, 1.0), 0, FurnitureStatus.EXISTING,
+                "plant-corner-01", java.util.List.of("natural"), "plant-corner"));
+        layout.setFurniture(furniture);
+        layoutRepository.save(layout);
+
+        mockMvc.perform(put("/api/layouts/{layoutId}", layoutId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "furniture": [
+                                    { "id": "bed-1", "position": { "x": 0.3802889942396101, "z": 1.0 }, "rotation": 0, "status": "EXISTING" },
+                                    { "id": "desk-1", "position": { "x": 3.0, "z": 1.05 }, "rotation": 0, "status": "EXISTING" },
+                                    { "id": "chair-1", "position": { "x": 3.0, "z": 1.85 }, "rotation": 180, "status": "EXISTING" },
+                                    { "id": "wardrobe-1", "position": { "x": 5.0, "z": 3.85 }, "rotation": 180, "status": "EXISTING" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk());
     }
 
     private Long createLayout() throws Exception {

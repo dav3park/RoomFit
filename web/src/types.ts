@@ -34,7 +34,7 @@ export interface Size3D {
 }
 
 export interface Furniture {
-  /** Local catalog variant scaling, persisted with workspace drafts. */
+  /** Scale of the model after a resize by hand. Saved layouts hold this name, so it stays. */
   demoVisualScale?: [number, number, number];
   /** Original size retained for local correction limits across autosave/reload. */
   resizeBaseDimensions?: Size3D;
@@ -76,6 +76,12 @@ export interface WallSegment {
   end: Vector2D;
   height?: number;
   thickness?: number;
+  /**
+   * RoomPlan reports a wall as a surface with no thickness, so start/end lie on the face people see from
+   * inside the room. `thickness` is then only for drawing and goes outward. Otherwise start/end are the
+   * wall's centre line.
+   */
+  lineIsInnerFace?: boolean;
   material?: {
     color: string;
     roughness: number;
@@ -163,33 +169,4 @@ export interface RoomLayout {
   doors: Opening[];
   windows: Opening[];
   furniture: Furniture[];
-}
-
-export interface UserPreference {
-  purpose: "study" | "rest" | "balanced";
-  style: "minimal-white" | "warm-natural" | "compact-modern";
-  requiredItems: FurnitureCategory[];
-  inspirationImageIds: string[];
-}
-
-export interface InspirationImage {
-  id: string;
-  title: string;
-  tags: string[];
-  palette: string;
-}
-
-export type ValidationSeverity = "pass" | "warning";
-
-export interface ValidationResult {
-  id: string;
-  label: string;
-  severity: ValidationSeverity;
-  message: string;
-}
-
-export interface AgentContext {
-  room: RoomLayout;
-  preference: UserPreference;
-  selectedInspirations: InspirationImage[];
 }

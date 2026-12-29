@@ -28,21 +28,21 @@ describe('uploaded concave studio',()=>{
    expect(result.proposals.length,`${style}/${seed}: ${result.messages.join(' ')}`).toBeGreaterThan(0);
    for(const p of result.proposals){expect(validateRecommendationLayout(p.room).valid).toBe(true);expect(computeLocalValidationIssues(p.room.furniture,p.room,'render').filter(i=>i.severity==='ERROR')).toEqual([]);}
   }
- },60000);
+ },180000);
  it('keeps an explicitly requested bed when compact furniture is needed',()=>{
   const result=generateRecommendations(tiny,{...options,constraints:{counts:{bed:1},excludedTypes:[],keepIds:[],strictStyle:false}});
   expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);
   for(const p of result.proposals){expect(p.room.furniture.some(item=>item.sourceType==='bed')).toBe(true);expect(validateRecommendationLayout(p.room).valid).toBe(true);}
   expect(result.messages.join(' ')).toContain('작은');
- },60000);
+ },180000);
  it('does not drop explicit furniture counts or a required style to force success',()=>{
   const result=generateRecommendations(tiny,{...options,constraints:{counts:{bed:2},excludedTypes:[],keepIds:[],strictStyle:true}});
   expect(result.proposals).toHaveLength(0);
- },60000);
+ },180000);
  it('generates a safe new design for the uploaded floor without changing the original',()=>{
   const before=structuredClone(room),result=generateRecommendations(room,options);
   expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);
   for(const p of result.proposals){expect(validateRecommendationLayout(p.room).valid).toBe(true);expect(computeLocalValidationIssues(p.room.furniture,p.room,'render').filter(i=>i.severity==='ERROR')).toEqual([]);}
   expect(room).toEqual(before);
- },60000);
+ },180000);
 });

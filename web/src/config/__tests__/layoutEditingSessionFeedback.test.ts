@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { FeedbackResponse } from "../../api/layouts";
+import type { LayoutResponse } from "../../api/layouts";
 import {
   readActiveLayoutEditingSession,
   saveLayoutResponseSession,
@@ -20,7 +20,7 @@ describe("layout feedback Draft session", () => {
   });
 });
 
-function createResponse(layoutId: number): FeedbackResponse & { layoutId: number } {
+function createResponse(layoutId: number): LayoutResponse {
   return {
     layoutId,
     roomId: 7,

@@ -37,13 +37,6 @@ export function saveConfirmedLayout(
   storage.setItem(CONFIRMED_LAYOUT_OWNERS_KEY, JSON.stringify(owners));
 }
 
-export function getConfirmedLayout(
-  roomLayoutId: string,
-  storage: Pick<ConfirmedLayoutStorage, "getItem"> = localStorage,
-): RoomLayout | null {
-  return readAll(storage)[roomLayoutId] ?? null;
-}
-
 export function hasConfirmedLayout(
   roomLayoutId: string,
   storage: Pick<ConfirmedLayoutStorage, "getItem"> = localStorage,

@@ -101,22 +101,8 @@ export function createAppliedRoomPreferences(
   };
 }
 
-export function hasRoomPreferences(
-  roomLayoutId: string,
-  storage: RoomPreferencesStorage = localStorage,
-): boolean {
-  return Object.hasOwn(readAll(storage), roomLayoutId);
-}
-
-export function shouldClearInitialPreferences(
-  hasVisitedPreferencePage: boolean,
-  hasRestoredRoomPreferences: boolean,
-): boolean {
-  return !hasVisitedPreferencePage && !hasRestoredRoomPreferences;
-}
-
-// Reads the live values used by /preference, /reference-image and
-// /add-furniture so they can be snapshotted for the current room.
+// Reads the values the old preference pages left in this browser, so a draft
+// confirmed from there keeps them.
 export function readCurrentPreferences(
   storage: RoomPreferencesStorage = localStorage,
 ): RoomPreferences {

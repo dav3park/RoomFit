@@ -10,7 +10,7 @@ declare module "axios" {
   }
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || "https://roomfit-backend.onrender.com";
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || "https://roomfit-khu.kro.kr";
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,

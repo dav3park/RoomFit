@@ -40,8 +40,8 @@ class RecommendationCatalogLifecycleControllerTest {
     void eachCanonicalType_survivesRecommendationLayoutAndRoomLifecycle(String furnitureType) throws Exception {
         String openings = "curtain_blind".equals(furnitureType)
                 ? """
-                  [{ "id": "window-1", "type": "window", "wall": "north",
-                     "offset": 14, "width": 2, "height": 1, "sillHeight": 0.9 }]
+                  [{ "id": "window-1", "type": "window", "wall": "south",
+                     "offset": 15, "width": 2, "height": 1, "sillHeight": 0.9 }]
                   """
                 : "[]";
         String support = switch (furnitureType) {

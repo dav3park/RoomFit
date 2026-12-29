@@ -10,10 +10,10 @@ import {auditConsultationProposal} from '../../src/recommendation/consultationAu
 import {validateRecommendationLayout} from '../../src/recommendation/layoutValidation';
 import {resolveFurnitureInstallations} from '../../src/geometry/furnitureInstallation';
 import {computeLocalValidationIssues} from '../../src/geometry/liveValidation';
-import {DEMO_ROOMS} from '../../src/pages/workspaceDemoState';
+import {SAMPLE_ROOMS} from '../../src/workspace/sampleRooms';
 const results:unknown[]=[];
 const briefFurniture=[{id:'bed',name:'침대',type:'bed'},{id:'desk',name:'책상',type:'desk'},{id:'wardrobe',name:'옷장',type:'wardrobe'}];
-const source=()=>{const room=structuredClone(DEMO_ROOMS[0]);room.height=2.7;room.windows[0].position.x=0;return room;};
+const source=()=>{const room=structuredClone(SAMPLE_ROOMS[0]);room.height=2.7;room.windows[0].position.x=0;return room;};
 function inspect(options:RecommendationOptions,label:string){
  const room=source(),start=performance.now();
  const result=generateRecommendations(room,{...options,seed:41});

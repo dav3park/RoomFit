@@ -19,7 +19,7 @@ class ExpandedFurniturePlacementTest {
         var product=catalog.products().stream().filter(p->variant.equals(p.getVariantId())).findFirst().orElseThrow();
         var repo=new MockProductRepository();
         var service=new RuleBasedPlacementService(new MockProductService(repo,new PurchaseUrlHealthCheckService(repo)),new ProductRecommendationService(repo));
-        var room=new Room(null,6,6,2.7,"meter",List.of(new Opening("corner","window","north",0,2,1.2,.9)),List.of());
+        var room=new Room(null,6,6,2.7,"meter",List.of(new Opening("corner","window","south",1,2,1.2,.9)),List.of());
         var context=new AgentContext(1L,LifestyleGoal.RELAX_FOCUSED,List.of(DesignStyle.MODERN),List.of(product.getType()),List.of(),List.of(),List.of(product.getProductId()),List.of());
         var result=service.recommend(context,room);
         assertThat(result.getRecommendationStatus()).isEqualTo(RecommendationExecutionStatus.SUCCESS);
@@ -36,7 +36,7 @@ class ExpandedFurniturePlacementTest {
         var desk=catalog.products().stream().filter(p->"desk-compact".equals(p.getVariantId())).findFirst().orElseThrow();
         var support=new Furniture("support",desk.getType(),desk.getName(),desk.getWidth(),desk.getDepth(),desk.getHeight(),new Position(4,4),0,FurnitureStatus.EXISTING,desk.getProductId(),desk.getStyleTags(),desk.getVariantId());
         boolean needsSupport="SUPPORT".equals(catalog.placementPolicy(variant).orElseThrow().installation());
-        var room=new Room(null,8,8,2.7,"meter",List.of(new Opening("window","window","north",2,2,1.2,.9)),needsSupport?List.of(support):List.of());
+        var room=new Room(null,8,8,2.7,"meter",List.of(new Opening("window","window","south",3,2,1.2,.9)),needsSupport?List.of(support):List.of());
         var context=new AgentContext(1L,LifestyleGoal.RELAX_FOCUSED,List.of(DesignStyle.MODERN),List.of(product.getType()),List.of(),List.of(),List.of(product.getProductId()),List.of());
         var result=service.recommend(context,room);
         assertThat(result.getRecommendationStatus()).as(variant+" "+result.getUnplacedFurniture()).isEqualTo(RecommendationExecutionStatus.SUCCESS);

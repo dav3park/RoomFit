@@ -87,10 +87,8 @@ class RoomPlanFixtureImportControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.furniture.length()").value(10))
                 .andExpect(jsonPath("$.data.furniture[?(@.id == 'bed-1')].type").value("bed"))
-                .andExpect(jsonPath("$.data.importWarnings[?(@.code == 'FURNITURE_UNPLACED')]").isEmpty())
-                // 냉장고는 옮길 수 있는 가전이라 일반 가구처럼 벽 안쪽으로 몇 mm 보정될 수 있다
-                .andExpect(jsonPath("$.data.furniture[?(@.id == 'refrigerator-1')].position.x",
-                        org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.closeTo(1.29, 0.02))))
+                .andExpect(jsonPath("$.data.importWarnings[?(@.code == 'FURNITURE_OUT_OF_BOUNDS')]").isEmpty())
+                .andExpect(jsonPath("$.data.furniture[?(@.id == 'refrigerator-1')].position.x").value(1.29))
                 .andExpect(jsonPath("$.data.furniture[?(@.id == 'base_cabinet-1')].position.x").value(0.73));
     }
 
@@ -112,7 +110,7 @@ class RoomPlanFixtureImportControllerTest {
                         org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.closeTo(2.88, 0.05))))
                 .andExpect(jsonPath("$.data.furniture[?(@.id == 'bed-1')].position.x",
                         org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.closeTo(4.22, 0.05))))
-                .andExpect(jsonPath("$.data.importWarnings[?(@.code == 'FURNITURE_UNPLACED')]").isEmpty());
+                .andExpect(jsonPath("$.data.importWarnings[?(@.code == 'FURNITURE_OUT_OF_BOUNDS')]").isEmpty());
     }
 
     @Test

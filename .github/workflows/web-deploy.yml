@@ -4,9 +4,43 @@ on:
   push:
     branches: [main]
     paths: ['web/**', '.github/workflows/web-deploy.yml']
+  pull_request:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/web-deploy.yml']
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm run test:run
+
+      - name: Build
+        run: npm run build
+
   build-and-deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -39,7 +73,7 @@ jobs:
           target: "/home/ubuntu/roomfit-web-dist"
           strip_components: 2
 
-      - name: Prevent stale HTML on room navigation
+      - name: Configure nginx caching and compression
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.EC2_HOST }}
@@ -62,13 +96,20 @@ jobs:
               fi
               sudo nginx -t && sudo systemctl reload nginx
             }
-            # Only RoomFit HTML changes; model files and hashed JS retain their caching.
+            # HTML is never cached. Files in /assets/ have a content hash in their name, so they never change.
+            # gzip_static sends the .gz files made by the build (web/scripts/precompressAssets.ts).
             sudo tee "$config" >/dev/null <<'NGINX'
             map "$host:$sent_http_content_type" $roomfit_html_cache_control {
                 default "";
                 "~^roomfit-khu\.kro\.kr:text/html" "no-store, no-cache, must-revalidate";
             }
+            map "$host:$uri" $roomfit_asset_cache_control {
+                default "";
+                "~^roomfit-khu\.kro\.kr:/assets/" "public, max-age=31536000, immutable";
+            }
             add_header Cache-Control $roomfit_html_cache_control always;
+            add_header Cache-Control $roomfit_asset_cache_control;
+            gzip_static on;
             NGINX
             if ! sudo nginx -t || ! sudo systemctl reload nginx; then
               rollback
@@ -82,4 +123,12 @@ jobs:
                 exit 1
               fi
             done
+            asset=$(curl -fsS https://roomfit-khu.kro.kr/ | grep -o '/assets/[^"]*\.js' | head -n 1)
+            headers=$(curl -fsSI -H 'Accept-Encoding: gzip' "https://roomfit-khu.kro.kr$asset" | tr -d '\r')
+            if ! echo "$headers" | grep -qi '^content-encoding: gzip' || ! echo "$headers" | grep -qi '^cache-control:.*immutable'; then
+              echo "Static files are not compressed or cached: $asset"
+              rollback
+              rm -f "$backup"
+              exit 1
+            fi
             rm -f "$backup"

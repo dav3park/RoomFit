@@ -177,7 +177,7 @@ class RoomUploadControllerTest {
     }
 
     @Test
-    void uploadRoom_withFurnitureOutsideRoom_repositionsItDuringRoomPlanImport() throws Exception {
+    void uploadRoom_withFurnitureOutsideRoom_flagsItWithoutMovingIt() throws Exception {
         mockMvc.perform(post("/api/rooms/upload")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -204,11 +204,13 @@ class RoomUploadControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.importStatus").value("ACCEPTED_WITH_WARNINGS"))
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItems("FURNITURE_REPOSITIONED")));
+                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItems("FURNITURE_OUT_OF_BOUNDS")))
+                .andExpect(jsonPath("$.data.furniture[0].position.x").value(0.2))
+                .andExpect(jsonPath("$.data.furniture[0].position.z").value(1.4));
     }
 
     @Test
-    void uploadRoom_withRotatedCornerOutsideRoom_repositionsItDuringRoomPlanImport() throws Exception {
+    void uploadRoom_withRotatedCornerOutsideRoom_flagsItWithoutMovingIt() throws Exception {
         mockMvc.perform(post("/api/rooms/upload")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -233,7 +235,9 @@ class RoomUploadControllerTest {
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.importStatus").value("ACCEPTED_WITH_WARNINGS"))
-                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItems("FURNITURE_REPOSITIONED")));
+                .andExpect(jsonPath("$.data.importWarnings[*].code", hasItems("FURNITURE_OUT_OF_BOUNDS")))
+                .andExpect(jsonPath("$.data.furniture[0].position.x").value(0.8))
+                .andExpect(jsonPath("$.data.furniture[0].rotation").value(90.0));
     }
 
     // The iOS app still sends its scan-time snapshot; the backend no longer

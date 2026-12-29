@@ -9,9 +9,9 @@ import {
   beginNewRoomSetup,
   bindRoomToSetupSession,
   completeRoomSetupSession,
-  getSelectedRoomIdForSetup,
   initializeRoomSetupSession,
   prepareSelectedRoomForManagement,
+  RoomNotSelectedError,
   readRoomSetupSession,
   restoreRoomPreferencesForSetup,
 } from "../roomSetupSession";
@@ -242,6 +242,17 @@ describe("room setup session", () => {
     });
   });
 
+  it("tells a room that was never selected apart from a room that could not be made", async () => {
+    const local = createMemoryStorage();
+    const browser = createMemoryStorage();
+    beginNewRoomSetup(local, browser, "nothing-selected");
+    const createRoomApi = vi.fn();
+
+    await expect(prepareSelectedRoomForManagement(local, browser, createRoomApi)).rejects.toBeInstanceOf(RoomNotSelectedError);
+
+    expect(createRoomApi).not.toHaveBeenCalled();
+  });
+
   it("keeps a failed new Room retryable without restoring a stale Backend ID", async () => {
     const template = createRoomLayout("sample-room", "SAMPLE");
     const local = selectedTemplateStorage(template);
@@ -255,21 +266,6 @@ describe("room setup session", () => {
     expect(local.getItem("roomfit:backendRoomId")).toBeNull();
     expect(local.getItem("roomfit:selectedRoomId")).toBe("sample-room");
     expect(JSON.parse(local.getItem("roomfit:selectedRoomLayout") ?? "null")).toEqual(template);
-  });
-
-  it("reuses the created Room ID after success instead of posting the same setup again", async () => {
-    const template = createRoomLayout("sample-room", "SAMPLE");
-    const local = selectedTemplateStorage(template);
-    const browser = createMemoryStorage();
-    beginNewRoomSetup(local, browser, "single-post");
-    selectTemplate(local, template);
-    const createRoomApi = vi.fn().mockResolvedValue(51);
-
-    await prepareSelectedRoomForManagement(local, browser, createRoomApi);
-    await prepareSelectedRoomForManagement(local, browser, createRoomApi);
-
-    expect(createRoomApi).toHaveBeenCalledTimes(1);
-    expect(getSelectedRoomIdForSetup(local, browser)).toBe("api-room-51");
   });
 
   it("ends the setup boundary after confirmation without deleting Room data", () => {

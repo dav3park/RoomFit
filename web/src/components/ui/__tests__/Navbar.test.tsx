@@ -4,29 +4,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import Navbar from "../Navbar";
 
-describe("Navbar onboarding labels", () => {
+const render = (path: string) => renderToStaticMarkup(
+  <MemoryRouter initialEntries={[path]}><Navbar /></MemoryRouter>,
+);
+
+describe("Navbar steps", () => {
   beforeEach(() => {
     vi.stubGlobal("localStorage", memoryStorage());
     vi.stubGlobal("sessionStorage", memoryStorage());
   });
 
-  it("leaves recommendation generation to the dedicated in-page CTA", () => {
-    const markup = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/recommendation"]}>
-        <Navbar />
-      </MemoryRouter>,
-    );
-    expect(markup).toContain("이전 단계");
-    expect(markup).not.toContain("다음 단계");
+  it("starts from home without a way back", () => {
+    expect(render("/")).toContain("시작하기");
+    expect(render("/")).not.toContain("이전 단계");
   });
 
-  it("has no dedicated flow for /add-furniture — it's an in-editor sidebar widget now, not a routed step", () => {
-    const markup = renderToStaticMarkup(
-      <MemoryRouter initialEntries={["/add-furniture"]}>
-        <Navbar />
-      </MemoryRouter>,
-    );
-    expect(markup).not.toContain("완료하고 편집으로 돌아가기");
+  it("goes both ways from room selection", () => {
+    expect(render("/rooms")).toContain("이전 단계");
+    expect(render("/rooms")).toContain("다음 단계");
+  });
+
+  it("leaves confirming to the button on the last page", () => {
+    expect(render("/layout-confirm")).toContain("이전 단계");
+    expect(render("/layout-confirm")).not.toContain("다음 단계");
   });
 });
 

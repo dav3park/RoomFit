@@ -116,11 +116,11 @@ class ValidationServiceObbAndZoneTest {
                 new Opening("l-door-1", "door", "l-wall-west", 1.6, 0.9, 2.1, null)
         ), List.of(), com.roomfit.room.RoomSource.SAMPLE, null);
 
-        // l-wall-west runs from (0,4) to (0,0); offset 1.6 from the start means
-        // the door spans z in [1.5, 2.4] at x=0. A wardrobe sitting right in
+        // l-wall-west runs from (0,4) to (0,0); offset 1.6 is the door's
+        // center, so the 0.9m door spans z in [1.95, 2.85] at x=0. A wardrobe sitting right in
         // front of it must be caught.
         Furniture wardrobeBlockingDoor = new Furniture("wardrobe-1", "wardrobe", "wardrobe", 1.0, 0.5, 2.0,
-                new Position(0.5, 1.9), 90.0, FurnitureStatus.EXISTING);
+                new Position(0.5, 2.4), 90.0, FurnitureStatus.EXISTING);
 
         ValidationResult result = validationService.validate(lStudio, List.of(wardrobeBlockingDoor));
 

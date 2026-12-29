@@ -2,6 +2,7 @@ import { validatePreparedConsultation, type PreparedConsultation } from '../reco
 import { apiClient } from './client';
 import { isAxiosError } from 'axios';
 import type { DesignReferenceImage } from '../config/designConsultationImages';
+import { createUuid } from '../config/uuid';
 import type { RoomLayout } from '../types';
 
 export type ConsultationKind = 'PURPOSE' | 'STYLE' | 'PALETTE' | 'KEEP_FURNITURE' | 'OTHER';
@@ -91,7 +92,7 @@ export function validateConsultationAnalysis(value: unknown, revision: string, d
 
 export async function analyzeDesignConsultation(description: string, images: readonly DesignReferenceImage[],
   furniture: ReturnType<typeof consultationFurniture>, signal: AbortSignal): Promise<ConsultationAnalysis> {
-  const revision = crypto.randomUUID();
+  const revision = createUuid();
   const form = new FormData();
   form.append('brief', new Blob([JSON.stringify({ revision, description, furniture, recommendationReady: true })], { type: 'application/json' }));
   const photos = await Promise.all(images.map(image => consultationPhoto(image, signal)));
@@ -121,7 +122,7 @@ export function consultationErrorMessage(error: unknown): string {
 
 export async function prepareDesignConsultation(selections:readonly ConsultationSelection[],furniture:ReturnType<typeof consultationFurniture>,signal:AbortSignal):Promise<PreparedConsultation> {
   signal.throwIfAborted();
-  const revision=crypto.randomUUID();
+  const revision=createUuid();
   const conditions=selections.flatMap((item,index)=>item.included?[{id:String(index),description:item.description,priority:item.priority}]:[]);
   const response=await apiClient.post<{success:boolean;data:PreparedConsultation}>('/api/design-consultation/prepare',{revision,conditions,furniture},{signal,timeout:70_000});
   if(!response.data.success||response.data.data?.revision!==revision)throw new Error('조건을 추천 설정으로 정리하지 못했습니다. 다시 시도해 주세요.');

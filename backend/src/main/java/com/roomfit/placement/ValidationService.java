@@ -5,9 +5,9 @@ import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.FurnitureStatus;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
-import com.roomfit.room.Wall;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -38,7 +38,6 @@ public class ValidationService {
     private static final double WINDOW_SIDE_MARGIN = 0.1;
     private static final double WINDOW_ATTACHMENT_EPSILON = 1.0e-6;
     private static final double SEPARATION_EPSILON = 1.0e-9;
-    private static final double WALL_NORMAL_PROBE_MIN_METERS = 0.3;
     private static final String BASELINE_WARNING =
             "기존 가구의 선행 검증 문제는 신규 배치 평가에서 제외되었습니다.";
 
@@ -285,37 +284,27 @@ public class ValidationService {
         FurnitureBoundary.UsableBounds usable = FurnitureBoundary.usableBounds(room).orElse(null);
         if (usable == null) return false;
         FurnitureBoundary.Footprint footprint = FurnitureBoundary.footprint(item);
-        double openingCenter = opening.getOffset() + opening.getWidth() / 2.0;
-        return switch (opening.getWall()) {
-            case "south" -> cardinalRotation(item, 0)
-                    && near(item.getPosition().getZ() + footprint.minZ(), usable.minZ())
-                    && alignedSpan(item.getPosition().getX(), openingCenter,
-                    item.getPosition().getX() + footprint.minX(), item.getPosition().getX() + footprint.maxX(), opening);
-            case "east" -> cardinalRotation(item, 90)
-                    && near(item.getPosition().getX() + footprint.maxX(), usable.maxX())
-                    && alignedSpan(item.getPosition().getZ(), openingCenter,
-                    item.getPosition().getZ() + footprint.minZ(), item.getPosition().getZ() + footprint.maxZ(), opening);
-            case "north" -> cardinalRotation(item, 180)
-                    && near(item.getPosition().getZ() + footprint.maxZ(), usable.maxZ())
-                    && alignedSpan(item.getPosition().getX(), openingCenter,
-                    item.getPosition().getX() + footprint.minX(), item.getPosition().getX() + footprint.maxX(), opening);
-            case "west" -> cardinalRotation(item, 270)
-                    && near(item.getPosition().getX() + footprint.minX(), usable.minX())
-                    && alignedSpan(item.getPosition().getZ(), openingCenter,
-                    item.getPosition().getZ() + footprint.minZ(), item.getPosition().getZ() + footprint.maxZ(), opening);
-            // TODO: wall-id 기반 window(비정형 방의 표준 opening 표현)에 커튼/블라인드가
-            // 붙어 있으면 그 벽의 로컬 좌표로 변환해 같은 판정을 해야 한다. 지금은 literal
-            // north/south/east/west가 아니면 "부착 안 됨"으로 보수적으로 취급하므로, wall-id
-            // 창문에 붙인 커튼은 window clearance 위반으로(과도하게 엄격하게) 보일 수 있다.
+        OpeningGeometry window = OpeningGeometry.of(room, opening).orElse(null);
+        if (window == null) return false;
+        double centerX = item.getPosition().getX();
+        double centerZ = item.getPosition().getZ();
+        // 비스듬한 벽이나 방 안쪽으로 꺾인 벽의 창문은 "부착 안 됨"으로 보수적으로 취급한다.
+        int rotation = window.outerWallRotation(room).orElse(-1);
+        return switch (rotation) {
+            case 0 -> cardinalRotation(item, 0)
+                    && near(centerZ + footprint.minZ(), usable.minZ())
+                    && near(centerX, window.center().getX());
+            case 90 -> cardinalRotation(item, 90)
+                    && near(centerX + footprint.maxX(), usable.maxX())
+                    && near(centerZ, window.center().getZ());
+            case 180 -> cardinalRotation(item, 180)
+                    && near(centerZ + footprint.maxZ(), usable.maxZ())
+                    && near(centerX, window.center().getX());
+            case 270 -> cardinalRotation(item, 270)
+                    && near(centerX + footprint.minX(), usable.minX())
+                    && near(centerZ, window.center().getZ());
             default -> false;
         };
-    }
-
-    private boolean alignedSpan(double itemCenter, double openingCenter,
-                                double itemMin, double itemMax, Opening opening) {
-        return near(itemCenter, openingCenter)
-                && itemMax >= opening.getOffset() - WINDOW_ATTACHMENT_EPSILON
-                && itemMin <= opening.getOffset() + opening.getWidth() + WINDOW_ATTACHMENT_EPSILON;
     }
 
     private boolean cardinalRotation(Furniture item, double expected) {
@@ -489,107 +478,13 @@ public class ValidationService {
 
     // ---- 문/창 앞 여유 공간 사각형 ------------------------------------------
 
-    /**
-     * 문/창 앞 여유 공간을 월드 좌표 사각형(4개 코너)으로 계산한다.
-     * north/south/east/west 리터럴(직사각형 방, 레거시 업로드)은 예전과 동일한
-     * 축 정렬 사각형을 반환한다. 그 외(Room.walls[].id를 참조하는 표준 형태 —
-     * Opening.java 참고, 비정형 방의 L자/알코브 샘플이 여기 해당)는 예전에는
-     * 무조건 (0,0,0,0) 사각형(=검증이 사실상 꺼짐)을 반환했다. 이제 해당 벽
-     * 세그먼트를 찾아 그 벽을 기준으로 안쪽으로 확장한 사각형을 계산한다.
-     */
+    /** 문/창 앞 여유 공간을 월드 좌표 사각형(4개 코너)으로 계산한다. 위치 해석은 OpeningGeometry가 맡는다. */
     private List<double[]> clearanceZoneCorners(Room room, Opening opening, String openingType) {
         double depth = "door".equals(openingType) ? DOOR_CLEARANCE_DEPTH : WINDOW_CLEARANCE_DEPTH;
         double margin = "door".equals(openingType) ? DOOR_SIDE_MARGIN : WINDOW_SIDE_MARGIN;
-
-        Rect literal = switch (opening.getWall()) {
-            case "north" -> new Rect(opening.getOffset() - margin,
-                    opening.getOffset() + opening.getWidth() + margin,
-                    room.getDepth() - depth, room.getDepth());
-            case "south" -> new Rect(opening.getOffset() - margin,
-                    opening.getOffset() + opening.getWidth() + margin,
-                    0, depth);
-            case "east" -> new Rect(room.getWidth() - depth, room.getWidth(),
-                    opening.getOffset() - margin, opening.getOffset() + opening.getWidth() + margin);
-            case "west" -> new Rect(0, depth,
-                    opening.getOffset() - margin, opening.getOffset() + opening.getWidth() + margin);
-            default -> null;
-        };
-        if (literal != null) {
-            return rectCorners(literal);
-        }
-        return wallClearanceCorners(room, opening, depth, margin).orElse(List.of());
-    }
-
-    private List<double[]> rectCorners(Rect rect) {
-        return List.of(
-                new double[]{rect.minX(), rect.minZ()},
-                new double[]{rect.maxX(), rect.minZ()},
-                new double[]{rect.maxX(), rect.maxZ()},
-                new double[]{rect.minX(), rect.maxZ()}
-        );
-    }
-
-    private Optional<List<double[]>> wallClearanceCorners(Room room, Opening opening, double depth, double margin) {
-        Wall wall = findWall(room, opening.getWall());
-        if (wall == null || wall.getStart() == null || wall.getEnd() == null) {
-            return Optional.empty();
-        }
-        double dx = wall.getEnd().getX() - wall.getStart().getX();
-        double dz = wall.getEnd().getZ() - wall.getStart().getZ();
-        double length = Math.hypot(dx, dz);
-        if (length < FurnitureBoundary.EPSILON) {
-            return Optional.empty();
-        }
-        double dirX = dx / length;
-        double dirZ = dz / length;
-        double normalX = -dirZ;
-        double normalZ = dirX;
-
-        // Walls aren't guaranteed to wind consistently, so which side of the
-        // wall is "inside the room" isn't known from the segment alone. Probe
-        // both normal directions from the opening's midpoint and keep whichever
-        // lands inside the room.
-        double midOffset = opening.getOffset() + opening.getWidth() / 2.0;
-        double midX = wall.getStart().getX() + dirX * midOffset;
-        double midZ = wall.getStart().getZ() + dirZ * midOffset;
-        double probeDistance = Math.max(WALL_NORMAL_PROBE_MIN_METERS, depth / 2.0);
-
-        boolean forwardIsInward;
-        if (FurnitureBoundary.containsPoint(room, midX + normalX * probeDistance, midZ + normalZ * probeDistance)) {
-            forwardIsInward = true;
-        } else if (FurnitureBoundary.containsPoint(room, midX - normalX * probeDistance, midZ - normalZ * probeDistance)) {
-            forwardIsInward = false;
-        } else {
-            return Optional.empty();
-        }
-        double inwardX = forwardIsInward ? normalX : -normalX;
-        double inwardZ = forwardIsInward ? normalZ : -normalZ;
-
-        double alongStart = opening.getOffset() - margin;
-        double alongEnd = opening.getOffset() + opening.getWidth() + margin;
-        double startX = wall.getStart().getX() + dirX * alongStart;
-        double startZ = wall.getStart().getZ() + dirZ * alongStart;
-        double endX = wall.getStart().getX() + dirX * alongEnd;
-        double endZ = wall.getStart().getZ() + dirZ * alongEnd;
-
-        return Optional.of(List.of(
-                new double[]{startX, startZ},
-                new double[]{endX, endZ},
-                new double[]{endX + inwardX * depth, endZ + inwardZ * depth},
-                new double[]{startX + inwardX * depth, startZ + inwardZ * depth}
-        ));
-    }
-
-    private Wall findWall(Room room, String wallId) {
-        if (room.getWalls() == null || wallId == null) {
-            return null;
-        }
-        for (Wall wall : room.getWalls()) {
-            if (wall != null && wallId.equals(wall.getId())) {
-                return wall;
-            }
-        }
-        return null;
+        return OpeningGeometry.of(room, opening)
+                .map(geometry -> geometry.clearanceCorners(depth, margin))
+                .orElse(List.of());
     }
 
     private double windowSillHeight(Opening opening) {

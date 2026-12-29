@@ -42,6 +42,9 @@ describe('recommendation redesign regressions',()=>{
     const copy=structuredClone(room);copy.furniture.forEach(item=>{item.productId='different';item.position.x+=.1;});
     expect(layoutDistance(room,copy)).toBe(0);
     copy.furniture[0].position.x+=2;expect(layoutDistance(room,copy)).toBeGreaterThan(0);
+    const wardrobe=(id:string,x:number)=>({...room.furniture[0],id,sourceType:'wardrobe',position:{x,z:0}});
+    const pair={...room,furniture:[wardrobe('one',-1.5),wardrobe('two',1.5)]};
+    expect(layoutDistance(pair,{...room,furniture:[wardrobe('two',-1.5),wardrobe('one',1.5)]})).toBe(0);
   });
   it('uses sill height and actual wall direction to distinguish low furniture from window blockers',()=>{
     const tall=furniture('tall',-1.8,-2.35,1.8),low={...tall,dimensions:{...tall.dimensions,height:.5}};

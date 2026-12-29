@@ -88,8 +88,9 @@ function candidates(slot:Slot,options:RecommendationOptions,attempt:number,rando
   const eligible=options.constraints?.strictStyle?matchingStyle:compact?products:matchingStyle.length?matchingStyle:products;
   // Sample before truncation so catalog growth does not strand lower-ranked products.
   // Retain compact fallbacks from the same style pool for constrained rooms.
+  // Crowded rooms: try the chosen style first, then whatever is smallest.
   const smallest=(pool:readonly Product[],count:number)=>pool.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth).slice(0,count);
-  const selected=tight?[...smallest(matchingStyle,2),...smallest(eligible,1)]:compact?eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth||tagScore(b,options)-tagScore(a,options)).slice(0,6):[...sampleWeighted(eligible,4,product=>1+tagScore(product,options),random),
+  const selected=tight?(attempt%2?smallest(eligible,3):[...smallest(matchingStyle,2),...smallest(eligible,1)]):compact?eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth||tagScore(b,options)-tagScore(a,options)).slice(0,6):[...sampleWeighted(eligible,4,product=>1+tagScore(product,options),random),
     ...eligible.slice().sort((a,b)=>a.dimensions.width*a.dimensions.depth-b.dimensions.width*b.dimensions.depth).slice(0,2)];
   const modes=new Set<string>();
   if(!tight) for(const product of eligible.slice().sort((a,b)=>tagScore(b,options)-tagScore(a,options))) {
@@ -229,6 +230,8 @@ function signature(room:RoomLayout) {
 }
 function solve(room:RoomLayout,slots:Slot[],locked:Furniture[],options:RecommendationOptions,attempt:number,strategy:number,grid:CirculationGrid,random:()=>number,failures:Set<string>,compact=false,tight=false):PartialLayout[] {
   const check=createPlacementCheck(room);
+  // Crowded rooms rank by the floor left for the next item; every second attempt puts that ahead of style.
+  const rank=(tags:number,design:number,openArea:number)=>!tight?tags+design:attempt%2?design*.3+openArea*30:tags+design+openArea*12;
   let beam:PartialLayout[]=[{items:locked.map(prepareFurniture),score:0,tagScore:0,warnings:[]}];
   const ordered=slots.slice().sort((a,b)=>Number(b.type==='curtain_blind')-Number(a.type==='curtain_blind')
     ||Number(a.type in supportType)-Number(b.type in supportType)
@@ -270,7 +273,7 @@ function solve(room:RoomLayout,slots:Slot[],locked:Furniture[],options:Recommend
           }
           const items=[...partial.items,entry],tagScore=partial.tagScore+candidate.score*strategies[strategy].tag;
           poseGroups.add(poseGroup);
-          expanded.push({items,tagScore,score:tagScore+designScore(items.map(entry=>entry.item),room,strategy)+random()*2+(tight?openArea*12:0),warnings:[...partial.warnings,...(candidate.warning?[candidate.warning]:[])]});
+          expanded.push({items,tagScore,score:rank(tagScore,designScore(items.map(entry=>entry.item),room,strategy),openArea)+random()*2,warnings:[...partial.warnings,...(candidate.warning?[candidate.warning]:[])]});
           if(++accepted>=(slot.required?4:1)) break;
         }
         // Extras follow the anchor layouts; do not multiply the beam for every decorative product.

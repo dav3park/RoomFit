@@ -130,11 +130,20 @@ export function designScore(items: readonly Furniture[], room: RoomLayout, focus
 }
 
 /** Pose-only structural difference. Product changes never count as movement. */
+/** Pairs furniture of the same type by position, so two wardrobes trading places do not count as a new layout. */
+function matchFurniture(anchors: readonly Furniture[],others: readonly Furniture[]): Map<Furniture,Furniture> {
+  const distance=(p:Furniture,q:Furniture)=>Math.hypot(p.position.x-q.position.x,p.position.z-q.position.z);
+  const pairs=anchors.flatMap(item=>others.filter(other=>furnitureType(other)===furnitureType(item)).map(other=>({item,other,distance:distance(item,other)}))).sort((p,q)=>p.distance-q.distance);
+  const matched=new Map<Furniture,Furniture>(),used=new Set<Furniture>();
+  for(const {item,other} of pairs) if(!matched.has(item)&&!used.has(other)) {matched.set(item,other);used.add(other);}
+  return matched;
+}
 export function layoutDistance(a: RoomLayout, b: RoomLayout): number {
   const anchors=a.furniture.filter(item=>!['plant','mood_lamp','rug','curtain_blind','nightstand','side_table','monitor','tv','desk_chair'].includes(furnitureType(item)));
+  const matched=matchFurniture(anchors,b.furniture);
   let changes=0,total=0;
   for(const item of anchors) {
-    const other=b.furniture.find(other=>other.id===item.id);
+    const other=matched.get(item);
     if(!other) {changes++;total+=1;continue;}
     const movement=Math.hypot(item.position.x-other.position.x,item.position.z-other.position.z);
     const turn=Math.abs(Math.sin((item.rotationY-other.rotationY)/2));

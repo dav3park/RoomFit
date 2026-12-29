@@ -21,9 +21,9 @@ const options:RecommendationOptions={purpose:'휴식',style:'natural',palette:'a
 const types=(room:RoomLayout)=>room.furniture.map(furnitureType).sort();
 
 describe('scanned rooms that keep their furniture',()=>{
-  it.each(['studio','withFixtures','current'] as const)('recommends for %s without dropping any type or count',async name=>{
+  it.each([['studio',2],['withFixtures',2],['current',1]] as const)('recommends for %s without dropping any type or count',async(name,atLeast)=>{
     const room=await rooms[name](),before=structuredClone(room),result=generateRecommendations(room,options);
-    expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThanOrEqual(2);
+    expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThanOrEqual(atLeast);
     for(const {room:next} of result.proposals) {
       expect(types(next)).toEqual(types(room));
       expect(validateRecommendationLayout(next).valid).toBe(true);

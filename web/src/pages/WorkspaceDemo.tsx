@@ -16,6 +16,7 @@ import { FURNITURE_SELECTION_ITEMS, FURNITURE_SELECTION_CATEGORIES } from '../co
 import { PREFERRED_COLOR_TONE_OPTIONS, type PreferredColorToneId } from '../config/preferredColorTone';
 import {buildDemoValidationReport} from './demoValidation';
 import DemoValidationPanel from './DemoValidationPanel';
+import ConfirmIssuesDialog from './ConfirmIssuesDialog';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { addDemoProduct, resizeDemoFurniture, furnitureDimensionRangeMm, readDemoDraft, copyDemoRoom, DEMO_PRODUCTS, DEMO_ROOMS, type DemoProduct } from './workspaceDemoState';
 import minimal from '../assets/styles/minimal.webp';
@@ -83,6 +84,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const latestRoom = useRef(room);
   const moving = useRef(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [confirmingIssues, setConfirmingIssues] = useState(false);
   const consultationDraft = useDesignConsultationDraft(() => latestRoom.current, invalidateConsultationRecommendations);
   const stage = useRef<HTMLElement>(null);
   const panelToggle = useRef<HTMLButtonElement>(null);
@@ -242,6 +244,18 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     } finally { operationRef.current = false; setBusy(false); }
   }
 
+  function goNext() {
+    if (operationRef.current) return;
+    cancelPlacement();
+    if (buildDemoValidationReport(latestRoom.current).errors) setConfirmingIssues(true);
+    else void serviceAction('next');
+  }
+  function showFurniture(id: string) {
+    setSelectedId(id);
+    if(window.innerWidth<=760)setPanelOpen(false);
+    stage.current?.querySelector<HTMLElement>('.demo-viewer')?.focus({preventScroll:true});
+  }
+
   const editing = pending ?? selected;
   const editingRules = pending ? demoOverlapHighlights({...room,furniture:[...room.furniture,pending]}) : spaceRules;
   const originalDimensions = editing && (editing.resizeBaseDimensions ?? DEMO_PRODUCTS.find(product => product.productId === editing.productId)?.dimensions ?? baseline.furniture.find(item => item.id === editing.id)?.dimensions ?? editing.dimensions);
@@ -274,7 +288,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     <header className="demo-header">
       <Link to="/" className="demo-logo">ROOMFIT</Link>
       <span className="demo-name">배치 작업실 {!service && <span className="demo-badge">UI 데모</span>}</span>
-      {service ? <div className="demo-header-actions"><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>이전 단계</button><Button disabled={busy || generating || preparing || !!candidate} onClick={() => void serviceAction('next')}>다음 단계</Button></div> : <>      <div className="demo-header-actions"><Button onClick={() => { setConfirmed(true); setNotice('확정 화면 예시입니다. 실제 배치는 저장·확정되지 않았습니다.'); }} disabled={!!candidate || issues.some(item => item.severity === 'ERROR')}>데모 확정</Button></div></> }
+      {service ? <div className="demo-header-actions"><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>이전 단계</button><Button disabled={busy || generating || preparing || !!candidate} onClick={goNext}>다음 단계</Button></div> : <>      <div className="demo-header-actions"><Button onClick={() => { setConfirmed(true); setNotice('확정 화면 예시입니다. 실제 배치는 저장·확정되지 않았습니다.'); }} disabled={!!candidate || issues.some(item => item.severity === 'ERROR')}>데모 확정</Button></div></> }
     </header>
     {!service && <div className="demo-disclaimer">로컬 샘플 배치입니다. AI 디자인 상담에서 분석을 요청할 때만 사진·설명을 전송하며, 배치는 서버에 저장하지 않습니다.</div>}
     <div className={`demo-workspace ${panelOpen ? '' : 'demo-panel-collapsed'} ${selected && !candidate ? 'demo-has-selection' : ''}`}>
@@ -305,11 +319,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
           {tool === 'consultation' && <DesignConsultationPanel draft={consultationDraft} onGenerate={()=>void generateConsultation()} preparing={preparing} generating={generating&&!!consultationReport} busy={busy}
             report={consultationReport} preparationError={consultationError} onCancel={()=>{stopGeneration();setNotice('추천 생성을 취소했습니다. 현재 배치는 유지됩니다.');}} />}
           {tool === 'results' && <>
-            <DemoValidationPanel report={validationReport} preview={!!candidate} selectedId={selectedId} onSelect={candidate?undefined:id=>{
-              setSelectedId(id);
-              if(window.innerWidth<=760)setPanelOpen(false);
-              stage.current?.querySelector<HTMLElement>('.demo-viewer')?.focus({preventScroll:true});
-            }} />
+            <DemoValidationPanel report={validationReport} preview={!!candidate} selectedId={selectedId} onSelect={candidate?undefined:showFurniture} />
             {service ? <section className="demo-inspector-section">
               <h2>자동 저장</h2>
               <p className="demo-save-state">{saveError ? '자동 저장 실패' : '현재 배치 자동 저장'}</p>
@@ -392,6 +402,10 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
         <p className="demo-notice" role="status" aria-live="polite">{notice}</p>
       </section>
     </div>
+    {confirmingIssues && <ConfirmIssuesDialog report={validationReport}
+      onFix={() => { setConfirmingIssues(false); setTool('results'); setPanelOpen(true); requestAnimationFrame(() => panelToggle.current?.focus()); }}
+      onShow={id => { setConfirmingIssues(false); showFurniture(id); }}
+      onContinue={() => { setConfirmingIssues(false); void serviceAction('next'); }} />}
   </main>;
 }
 

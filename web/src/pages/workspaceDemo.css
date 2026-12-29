@@ -290,3 +290,23 @@
 .demo-validation-pair button[aria-pressed="true"] { text-decoration-thickness: 2px; }
 .demo-validation-items p { color: #555555; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .demo-validation-items p + p { margin-top: 6px; }
+
+.demo-confirm-backdrop { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgb(0 0 0 / .45); }
+.demo-confirm-dialog { width: 100%; max-width: 560px; max-height: calc(100dvh - 40px); overflow-y: auto; border-radius: 16px; padding: 28px; background: white; box-shadow: 0 16px 48px rgb(0 0 0 / .2); }
+.demo-confirm-dialog h2 { font-size: 20px; line-height: 1.4; }
+.demo-confirm-description { margin-top: 8px !important; color: #555555; font-size: 15px; line-height: 1.6; }
+.demo-confirm-items { list-style: none; margin: 20px 0 12px; padding: 0; display: grid; gap: 10px; }
+.demo-confirm-items > li { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-radius: 12px; padding: 14px 16px; background: #fff4f2; }
+.demo-confirm-items > li > div { min-width: 0; overflow-wrap: anywhere; }
+.demo-confirm-items strong { color: #b42318; font-size: 15px; line-height: 1.5; }
+.demo-confirm-items p { margin-top: 2px; font-size: 13px; line-height: 1.6; }
+.demo-confirm-items button { flex: none; min-height: 44px; min-width: 56px; }
+.demo-confirm-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.demo-confirm-actions button { min-height: 48px; border: 1px solid #111111; border-radius: 999px; padding: 0 24px; font-size: 15px; font-weight: 700; }
+.demo-confirm-primary { background: #111111; color: white; }
+.demo-confirm-secondary { background: white; }
+@media (max-width: 760px) {
+  .demo-confirm-backdrop { place-items: end stretch; padding: 0; }
+  .demo-confirm-dialog { max-width: none; border-radius: 20px 20px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .demo-confirm-actions button { flex: 1; padding: 0 12px; }
+}

@@ -178,7 +178,9 @@
 .demo-toolbar-note { font-size: 12px; margin: 6px 0; }
 .demo-floating-toolbar summary { cursor: pointer; padding: 6px 0; }
 @media (max-width: 760px) {
-  .demo-workspace, .demo-workspace.demo-panel-collapsed, .demo-workspace.demo-has-selection, .demo-workspace.demo-panel-collapsed.demo-has-selection { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 60px minmax(0,1fr); height: calc(100dvh - 168px); min-height: 610px; }
+  .demo-workspace, .demo-workspace.demo-panel-collapsed, .demo-workspace.demo-has-selection, .demo-workspace.demo-panel-collapsed.demo-has-selection { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: 60px minmax(0,1fr); }
+  /* The same height with and without a selection: resizing the canvas resets the view. */
+  .workspace-demo .demo-workspace { height: calc(100dvh - 168px); min-height: 610px; }
   .demo-workspace .demo-tools { grid-column: 1; grid-row: 1; }
   .demo-workspace .demo-stage { grid-column: 1; grid-row: 2; padding: 12px; }
   .demo-workspace .demo-tool-panel { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: 48%; }
@@ -332,3 +334,21 @@
 .demo-stage-actions .demo-interior { padding-top: 0; margin-right: 4px; }
 .demo-history-button { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #e5e5e5; border-radius: 999px; background: white; font-size: 18px; }
 .demo-history-button:hover:not(:disabled) { border-color: #111111; }
+
+.demo-floating-toolbar.demo-toolbar-docked { position: fixed; z-index: 35; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: auto; max-width: none; padding: 8px 12px 12px; border: 1px solid #e5e5e5; box-shadow: 0 -4px 22px rgba(0,0,0,.14); }
+/* One row for the name and buttons: every row here hides part of the room. */
+.demo-toolbar-docked .demo-toolbar-title, .demo-toolbar-docked .demo-toolbar-actions { display: contents; }
+.demo-toolbar-docked .demo-toolbar-title strong { flex: 1 1 0; min-width: 0; }
+.demo-toolbar-docked .demo-outline, .demo-toolbar-docked .demo-icon-button { min-width: 44px; min-height: 44px; }
+.demo-toolbar-docked .demo-toolbar-actions > .demo-outline { order: 1; }
+.demo-toolbar-docked .demo-icon-button { order: 2; }
+.demo-toolbar-docked .demo-toolbar-sizes { order: 3; flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.demo-toolbar-docked .demo-toolbar-actions > .demo-toolbar-sizes ~ .demo-outline { order: 4; flex: 1 1 100%; }
+.demo-toolbar-docked .demo-toolbar-note { order: 5; flex: 1 1 100%; margin: 0; }
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension { display: grid; grid-template-columns: 40px minmax(0,1fr) 40px; align-items: center; justify-items: center; }
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension > span:first-child { grid-column: 1 / -1; justify-self: start; }
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension button { min-width: 40px; min-height: 44px; font-size: 16px; }
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension span { font-size: 12px; }
+/* iOS zooms into inputs with smaller text. */
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension-value input { font-size: 16px; }
+.demo-toolbar-docked .demo-toolbar-sizes .demo-dimension-error { top: auto; bottom: calc(100% + 4px); }

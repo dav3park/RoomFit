@@ -4,7 +4,7 @@ import { useEffect, useMemo, type ReactNode } from 'react';
 import { Shape, DoubleSide, Vector3 } from 'three';
 import { FurnitureMesh } from '../components/room/FurnitureMesh';
 import { FootprintDecal } from '../components/room/FootprintDecal';
-import { resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
+import { moveFurnitureInsideRoom, resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
 import { localClearanceRects } from '../geometry/clearance';
 import { projectDemoFloor, demoPlacementReason, demoDoorSwing, demoOverlapHighlights, DEMO_SPACE_COLORS, type DemoSpaceStatus } from './demoPlacement';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
@@ -23,13 +23,13 @@ export default function DemoSceneTools({room, pending, selectedId, all, toolbar,
     const drop = (event: DragEvent) => { event.preventDefault(); const p = point(event); if (p) onDrop(p); };
     let origin = {x: 0, y: 0};
     const down = (event: PointerEvent) => { origin = {x:event.clientX,y:event.clientY}; };
-    const click = (event: MouseEvent) => { if (Math.hypot(event.clientX-origin.x,event.clientY-origin.y)>6) return; const p = point(event); if (p) onPoint(p); };
+    const click = (event: MouseEvent) => { if (Math.hypot(event.clientX-origin.x,event.clientY-origin.y)>6) return; const p = point(event); if (p) onPoint(moveFurnitureInsideRoom(room, pending, p).position); };
     canvas.addEventListener('dragover', over);
     canvas.addEventListener('drop', drop);
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('click', click);
     return () => { canvas.removeEventListener('dragover', over); canvas.removeEventListener('drop', drop); canvas.removeEventListener('click', click); canvas.removeEventListener('pointerdown', down); };
-  }, [camera, gl, pending, onPoint, onDrop]);
+  }, [camera, gl, room, pending, onPoint, onDrop]);
   const doors = room.doors.map(door => ({id: door.id, corners: demoDoorSwing(room, door)})).filter(zone => zone.corners.length);
   const highlightedRoom = pending ? {...room, furniture: [...room.furniture, pending]} : room;
   const highlights = demoOverlapHighlights(highlightedRoom);
@@ -50,7 +50,7 @@ export default function DemoSceneTools({room, pending, selectedId, all, toolbar,
     }}>{toolbar}</Html>}
     {doors.map(zone => <DoorZone key={zone.id} points={zone.corners} blocked={highlights.doors.has(zone.id)} />)}
     {shown.map(item => <FurnitureClearance key={item.id} item={item} states={highlights.zoneStatus.get(item.id)} />)}
-    {pending && <><FurnitureMesh item={pending} room={room} isSelected canTransform={false} showSelectionIndicator directDrag onSelect={() => {}} onMove={(_id, point) => onPoint(point)} bodySeverity={demoPlacementReason(room, pending) ? 'ERROR' : null} /><FurnitureClearance item={pending} states={highlights.zoneStatus.get(pending.id)} /></>}
+    {pending && <><FurnitureMesh item={pending} room={room} isSelected canTransform showSelectionIndicator directDrag onSelect={() => {}} onMove={(_id, point) => onPoint(moveFurnitureInsideRoom(room, pending, point).position)} bodySeverity={demoPlacementReason(room, pending) ? 'ERROR' : null} /><FurnitureClearance item={pending} states={highlights.zoneStatus.get(pending.id)} /></>}
     {highlightedRoom.furniture.filter(item => item.status !== 'deleted' && (all || item.id === selectedId || item.id === pending?.id || highlights.status.get(item.id) !== 'clear')).map(item => {
       const footprint=resolveFurnitureLocalFootprint(item);
       return <group key={`collision-${item.id}`} position={[item.position.x,0,item.position.z]} rotation={[0,item.rotationY,0]}><FootprintDecal minX={footprint.minX-.06} maxX={footprint.maxX+.06} minZ={footprint.minZ-.06} maxZ={footprint.maxZ+.06} y={.03} color={DEMO_SPACE_COLORS[highlights.status.get(item.id) ?? 'clear']} opacity={.5} /></group>;

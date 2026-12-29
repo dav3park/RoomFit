@@ -21,6 +21,8 @@ import ConfirmIssuesDialog from './ConfirmIssuesDialog';
 import RecommendationAlternatives from './RecommendationAlternatives';
 import type {RecommendationAlternative} from '../recommendation/alternatives';
 import type {RecommendationWorkerMessage} from '../recommendation/worker';
+import {usesTouch} from '../config/touchInput';
+import {useMediaQuery} from '../hooks/useMediaQuery';
 import {recentProductIds,rememberShown,type ShownRecommendations} from '../recommendation/recentProducts';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { addDemoProduct, resizeDemoFurniture, furnitureDimensionRangeMm, readDemoDraft, copyDemoRoom, DEMO_PRODUCTS, DEMO_ROOMS, type DemoProduct } from './workspaceDemoState';
@@ -114,6 +116,8 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const [confirmingIssues, setConfirmingIssues] = useState(false);
   const consultationDraft = useDesignConsultationDraft(() => latestRoom.current, invalidateConsultationRecommendations);
   const stage = useRef<HTMLElement>(null);
+  // On a phone a toolbar next to the furniture would cover the furniture, so it sits at the bottom of the screen.
+  const compact = useMediaQuery('(max-width: 760px)');
   const panelToggle = useRef<HTMLButtonElement>(null);
   const [draggingProduct, setDraggingProduct] = useState(false);
   const [pending, setPending] = useState<Furniture | null>(null);
@@ -210,7 +214,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     const item = addDemoProduct(room, product).furniture.at(-1)!;
     pendingRef.current = item; setPending(item); setSelectedId(null);
     if (!drag && window.innerWidth <= 760) { setPanelOpen(false); stage.current?.scrollIntoView({block: 'start'}); }
-    setNotice('배치 미리보기입니다. 바닥을 눌러 위치를 지정한 뒤 추가하세요. 이미지를 바닥으로 끌어 놓아도 됩니다.');
+    setNotice(usesTouch() ? '배치 미리보기입니다. 가구를 끌거나 바닥을 눌러 위치를 정한 뒤 추가하세요.' : '배치 미리보기입니다. 바닥을 눌러 위치를 지정한 뒤 추가하세요. 이미지를 바닥으로 끌어 놓아도 됩니다.');
   }
   function pointPlacement(position: Vector2D) {
     if (!pendingRef.current) return;
@@ -342,7 +346,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     if (pendingRef.current) { pendingRef.current = next; setPending(next); }
     else transformSelected(() => next);
   }
-  const editToolbar = editing && <div className="demo-floating-toolbar" role="group" aria-label={pending ? '가구 배치 미리보기' : '선택 가구 편집'} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+  const editToolbar = editing && <div className={`demo-floating-toolbar ${compact ? 'demo-toolbar-docked' : ''}`} role="group" aria-label={pending ? '가구 배치 미리보기' : '선택 가구 편집'} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
     <div className="demo-toolbar-title"><strong>{editing.name}{pending ? ' · 미리보기' : ''}</strong><button className="demo-icon-button" aria-label={pending ? '배치 취소' : '가구 선택 해제'} onClick={() => { cancelPlacement(); setSelectedId(null); }}><FiX /></button></div>
     {!pending && isImmovableFixture(editing) ? <p className="demo-toolbar-note" role="status">고정설비라 이동·삭제할 수 없습니다.</p> : <div className="demo-toolbar-actions">
       <button className="demo-outline" aria-label="90° 회전" title="90° 회전" onClick={() => { if (pending) { const next={...pending,rotationY:pending.rotationY+Math.PI/2}; pendingRef.current=next; setPending(next); } else rotate(editing.id); }}><FiRotateCw /></button>
@@ -384,7 +388,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
           </>}
           {tool === 'room' && <>          <details className="demo-furniture-list"><summary>배치된 가구 ({room.furniture.length})</summary>{room.furniture.map(item => <button key={item.id} disabled={!!candidate} aria-pressed={selectedId === item.id} className="demo-list-row" onClick={() => { setSelectedId(item.id); setPanelOpen(false); }}>{item.name}{selectedId === item.id && <FiCheck />}</button>)}{!room.furniture.length && <p className="demo-help">가구 탐색에서 상품을 추가해 주세요.</p>}</details></>}
           {tool === 'furniture' && <>
-            <p className="demo-help">이미지나 상품명을 바닥으로 끌어 배치하세요. 클릭하면 위치를 지정합니다. 회전 아이콘으로 미리보기를 돌려볼 수 있습니다.</p>
+            <p className="demo-help">{usesTouch() ? '상품을 누르면 방에 미리보기가 나타나요. 끌어서 위치를 정한 뒤 추가하세요.' : '이미지나 상품명을 바닥으로 끌어 배치하세요. 클릭하면 위치를 지정합니다. 회전 아이콘으로 미리보기를 돌려볼 수 있습니다.'}</p>
             <label className="demo-field">가구 검색<input value={search} onChange={event => setSearch(event.target.value)} placeholder="상품 이름으로 찾기" /></label>
             <label className="demo-field">종류<select value={category} onChange={event => setCategory(event.target.value)}>{FURNITURE_SELECTION_CATEGORIES.map(item => <option key={item}>{item}</option>)}</select></label>
             <div className="demo-catalog">{products.map(product => <DemoFurnitureCard key={product.productId} product={product} disabled={!!candidate} onAdd={() => place(product)} onDragStart={() => { setDraggingProduct(true); place(product, true); }} onDragEnd={() => { if (pendingRef.current) setNotice(dragRejection.current ? `배치할 수 없습니다: ${dragRejection.current}` : '드래그 배치를 취소했습니다. 가구는 추가되지 않았습니다.'); cancelPlacement(); }} />)}</div>
@@ -472,11 +476,12 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
           const direction=({ArrowLeft:{x:-.1,z:0},ArrowRight:{x:.1,z:0},ArrowUp:{x:0,z:-.1},ArrowDown:{x:0,z:.1}} as Record<string,Vector2D>)[event.key];
           if (busy || !direction || !editing || event.target!==event.currentTarget) return;
           event.preventDefault(); const position={x:editing.position.x+direction.x,z:editing.position.z+direction.z}; if(pending) pointPlacement(position);else move(editing.id,position);
-        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={beginMove} onEndMoveFurniture={endMove} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><DemoSceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
+        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={beginMove} onEndMoveFurniture={endMove} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><DemoSceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={compact || candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
+        {compact && !candidate && !panelOpen && editToolbar}
         <div className="demo-clearance-controls"><label><input type="checkbox" checked={showAllClearance} onChange={event => setShowAllClearance(event.target.checked)} />가구 사용 여유 공간 전체 표시</label><span><i className="demo-blue" />여유 확보 <i className="demo-orange" />접근 주의 <i className="demo-red" />충돌·개폐 침범</span></div>
         <p className="demo-clearance-note">파랑: 침범 없음 · 주황: 권장 접근 공간 침범 · 빨강: 본체 충돌·경계 이탈 또는 개폐 공간 침범. 옷장은 가로의 ½, 서랍장은 기존 전면 여유 값으로 근사합니다. 문은 문 폭을 반지름으로 안쪽 90° 열림을 가정합니다. 상품별 개폐 방식·경첩·서랍 인출량은 미확인입니다.</p>
 
-        <div className="demo-viewer-footer"><span>{candidate ? '추천 메뉴에서 미리보기를 적용하거나 현재 배치로 돌아갈 수 있습니다.' : '가구를 선택해 드래그 · 배경을 드래그해 둘러보기'}</span><button className="demo-outline" onClick={() => setCameraKey(key => key + 1)}>중앙 보기</button></div>
+        <div className="demo-viewer-footer"><span>{candidate ? '추천 메뉴에서 미리보기를 적용하거나 현재 배치로 돌아갈 수 있습니다.' : usesTouch() ? '가구를 한 번 누른 뒤 끌면 이동 · 화면을 밀면 회전 · 두 손가락으로 확대' : '가구를 드래그해 이동 · 배경을 드래그해 둘러보기'}</span><button className="demo-outline" onClick={() => setCameraKey(key => key + 1)}>중앙 보기</button></div>
         {service && (service.saveState === 'offline' || service.saveState === 'unsaved') && <p className="demo-save-error">{saveHelp[service.saveState]}</p>}
         {saveError && <p className="demo-save-error" role="alert">{saveError}</p>}
         <p className="demo-notice" role="status" aria-live="polite">{notice}</p>

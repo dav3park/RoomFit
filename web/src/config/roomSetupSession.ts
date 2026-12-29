@@ -21,6 +21,7 @@ import {
 } from "./clientScope";
 import { hasConfirmedLayout } from "./confirmedLayouts";
 import { saveBrowserRoomOrigin } from "./browserRoomOrigins";
+import { createUuid } from "./uuid";
 
 const ROOM_SETUP_SESSION_KEY = "roomfit:roomSetupSession";
 const RECOMMENDATION_RESULT_KEY = "roomfit:recommendationResult";
@@ -71,7 +72,7 @@ export interface PreparedRoomSetup {
 export function beginNewRoomSetup(
   storage: SetupStorage = localStorage,
   browserSession: SetupStorage = sessionStorage,
-  sessionId = createSessionId(),
+  sessionId = createUuid(),
 ): RoomSetupSession {
   TEMPORARY_LOCAL_KEYS.forEach((key) => storage.removeItem(key));
   SETUP_VISITED_KEYS.forEach((key) => browserSession.removeItem(key));
@@ -273,10 +274,6 @@ function readSelectedRoomLayout(raw: string | null): RoomLayout | null {
   } catch {
     return null;
   }
-}
-
-function createSessionId(): string {
-  return globalThis.crypto?.randomUUID?.() ?? `setup-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,3 +1,5 @@
+import { createUuid } from './uuid';
+
 export const DESIGN_IMAGE_LIMIT = 3;
 export const DESIGN_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const DESIGN_DESCRIPTION_LIMIT = 2000;
@@ -38,7 +40,7 @@ export async function prepareDesignImages(files: readonly File[]): Promise<Desig
   try {
     for (const file of files) {
       await validateDesignImageContent(file);
-      const image = { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) };
+      const image = { id: createUuid(), file, url: URL.createObjectURL(file) };
       images.push(image);
       const preview = new Image();
       preview.src = image.url;

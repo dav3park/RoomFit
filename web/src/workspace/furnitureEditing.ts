@@ -1,4 +1,5 @@
 import catalog from '../data/furniture/catalog.json';
+import { createUuid } from '../config/uuid';
 import { findFreePlacement } from '../geometry/placement';
 import { resizeFurnitureInsideRoom } from '../components/room/furnitureBoundary';
 import type { Furniture, RoomLayout, Size3D } from '../types';
@@ -17,7 +18,7 @@ export function addProduct(room: RoomLayout, product: FurnitureProduct): RoomLay
     : product.furnitureType === 'rug' ? 'rug' : product.furnitureType === 'mood_lamp' ? 'lighting' : 'cabinet';
   const item: Furniture = {
     // Saved layouts hold ids like this one.
-    id: `demo-${product.productId}-${crypto.randomUUID()}`, name: product.label, category,
+    id: `demo-${product.productId}-${createUuid()}`, name: product.label, category,
     sourceType: product.furnitureType, productId: product.productId, variantId: product.variantId,
     styleTags: product.styleTags, dimensions: { ...product.dimensions },
     position: findFreePlacement(room, product.dimensions, product.variantId, room.furniture),

@@ -46,6 +46,7 @@ export function resolveFurnitureLocalFootprint(furniture: Furniture): FurnitureL
   return nominalLocalFootprint(furniture.dimensions);
 }
 
+/** `rotationY` here is clockwise, like the API's `rotation`: pass the NEGATED value of a `Furniture.rotationY`. */
 export function calculateRotatedFootprint(
   dimensions: Pick<Size3D, "width" | "depth">,
   rotationY: number,
@@ -165,7 +166,7 @@ export function moveFurnitureInsideRoom(
     room,
     furniture.dimensions,
     proposedPosition,
-    furniture.rotationY,
+    -furniture.rotationY,
     localFootprint,
   );
   return position ? { ...furniture, position } : furniture;
@@ -188,7 +189,7 @@ export function resizeFurnitureInsideRoom(
     room,
     dimensions,
     furniture.position,
-    furniture.rotationY,
+    -furniture.rotationY,
     localFootprint,
   );
   return position ? { ...resized, position } : resized;
@@ -204,7 +205,7 @@ export function rotateFurnitureInsideRoom(
     room,
     furniture.dimensions,
     furniture.position,
-    proposedRotationY,
+    -proposedRotationY,
     localFootprint,
   );
   return position ? { ...furniture, position, rotationY: proposedRotationY } : furniture;

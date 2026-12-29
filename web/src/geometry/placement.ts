@@ -38,7 +38,7 @@ export function findFreePlacement(
     .filter((item) => item.status !== "deleted" && !isRug(item))
     .map((item) => worldCorners(
       item.position,
-      calculateRotatedFootprint(item.dimensions, item.rotationY, resolveFurnitureLocalFootprint(item)),
+      calculateRotatedFootprint(item.dimensions, -item.rotationY, resolveFurnitureLocalFootprint(item)),
     ));
 
   const centerX = (usable.minX + usable.maxX) / 2;

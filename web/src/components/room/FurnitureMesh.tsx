@@ -112,7 +112,7 @@ export function FurnitureMesh({
     const position = clampFurniturePositionToRoom(room, item.dimensions, {
       x: groupRef.current.position.x,
       z: groupRef.current.position.z,
-    }, item.rotationY, resolveFurnitureLocalFootprint(item));
+    }, -item.rotationY, resolveFurnitureLocalFootprint(item));
     if (!position) {
       groupRef.current.position.set(item.position.x, heightOffset, item.position.z);
       return;

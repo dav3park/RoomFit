@@ -182,6 +182,22 @@ describe("furniture boundary policy", () => {
     },
   );
 
+  it.each([90, -90])("stops a turned, off-centre shape where it is drawn at the wall (%s degrees)", (degrees) => {
+    const variant = loadedCatalog.registry.getFurnitureVariant("plant-corner");
+    const rotationY = degrees * Math.PI / 180;
+    const item = furniture({ x: 0, z: 0 }, rotationY, variant.variantId, variant.dimensions);
+    const local = resolveFurnitureLocalFootprint(item);
+    const usable = calculateRoomUsableBounds(room)!;
+    for (const side of [-1, 1]) {
+      const { position } = moveFurnitureInsideRoom(room, item, { x: 50 * side, z: 0 });
+      // three.js draws local (x, z) at x·cos + z·sin.
+      const drawn = [local.minX, local.maxX].flatMap((x) => [local.minZ, local.maxZ]
+        .map((z) => position.x + x * Math.cos(rotationY) + z * Math.sin(rotationY)));
+      if (side > 0) expect(Math.max(...drawn)).toBeCloseTo(usable.maxX, 6);
+      else expect(Math.min(...drawn)).toBeCloseTo(usable.minX, 6);
+    }
+  });
+
   it("uses geometry bounds when parts exceed declared dimensions", () => {
     const catalog = loadedCatalog;
     const variant = catalog.registry.getFurnitureVariant("plant-corner");

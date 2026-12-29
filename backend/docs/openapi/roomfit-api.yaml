@@ -741,9 +741,14 @@ components:
           enum: [door, window]
         wall:
           type: string
-          enum: [north, south, east, west]
+          description: >-
+            walls[].id 참조가 표준입니다. walls가 없는 옛 데이터는 north(z=0), south(z=depth),
+            west(x=0), east(x=width)도 허용합니다.
         offset:
           type: number
+          description: >-
+            벽 시작점(walls[].start)에서 문/창문 가운데까지의 거리(meter). 옛 방향 이름을 쓰면
+            x=0 또는 z=0에서부터 잽니다.
         width:
           type: number
         height:

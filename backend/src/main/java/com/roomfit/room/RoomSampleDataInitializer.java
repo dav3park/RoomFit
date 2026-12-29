@@ -57,7 +57,7 @@ public class RoomSampleDataInitializer implements CommandLineRunner {
 
     private Room buildCanonicalSample() {
         Opening door = new Opening("door-1", "door", "south", 4.6, 0.8, 2.1, null);
-        Opening window = new Opening("window-1", "window", "north", 0.65, 2.2, 1.5, 0.7);
+        Opening window = new Opening("window-1", "window", "north", 1.1, 2.2, 1.5, 0.7);
 
         Furniture bed = new Furniture("bed-1", "bed", "우드 침대", 1.45, 2.1, 0.48,
                 new Position(1.35, 1.55), 0, FurnitureStatus.EXISTING);

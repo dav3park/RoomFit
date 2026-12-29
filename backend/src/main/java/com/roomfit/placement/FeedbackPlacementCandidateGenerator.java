@@ -4,6 +4,7 @@ import com.roomfit.product.domain.MockProduct;
 import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
 
@@ -191,17 +192,15 @@ final class FeedbackPlacementCandidateGenerator {
         List<Position> positions = new ArrayList<>();
         for (Opening opening : room.getOpenings()) {
             if (!"window".equals(opening.getType())) continue;
-            double center = opening.getOffset() + opening.getWidth() / 2.0;
-            positions.add(switch (opening.getWall()) {
-                case "north" -> new Position(center,
-                        room.getDepth() - footprint.effectiveDepth() / 2.0 - OPENING_CLEARANCE_DEPTH);
-                case "south" -> new Position(center,
-                        footprint.effectiveDepth() / 2.0 + OPENING_CLEARANCE_DEPTH);
-                case "east" -> new Position(
-                        room.getWidth() - footprint.effectiveWidth() / 2.0 - OPENING_CLEARANCE_DEPTH, center);
-                case "west" -> new Position(footprint.effectiveWidth() / 2.0 + OPENING_CLEARANCE_DEPTH, center);
-                default -> new Position(room.getWidth() / 2.0, room.getDepth() / 2.0);
-            });
+            OpeningGeometry window = OpeningGeometry.of(room, opening).orElse(null);
+            if (window == null) {
+                positions.add(new Position(room.getWidth() / 2.0, room.getDepth() / 2.0));
+                continue;
+            }
+            double halfExtent = (Math.abs(window.inward().getX()) * footprint.effectiveWidth()
+                    + Math.abs(window.inward().getZ()) * footprint.effectiveDepth()) / 2.0;
+            double[] point = window.point(0, halfExtent + OPENING_CLEARANCE_DEPTH);
+            positions.add(new Position(point[0], point[1]));
         }
         return positions;
     }

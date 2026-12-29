@@ -1215,7 +1215,8 @@ final class RoomScanController: NSObject, ObservableObject {
         return openings
     }
 
-    /// Scalar distance from `wall.start` toward `wall.end`, clamped to the wall's
+    /// Scalar distance from `wall.start` toward `wall.end` to the given point (for
+    /// openings: the *center* of the door/window), clamped to the wall's
     /// own length — the `RoomFitOpening.wall`/`offset` convention, so a door or
     /// window can attach to any wall in the perimeter, not just one of 4 cardinal
     /// sides.

@@ -33,6 +33,8 @@ export interface SampleRoomApiItem {
     // `openingPosition()` below falls back to the old rectangle-idealized math
     // for those.
     wall: string;
+    // Distance from the wall's start to the *center* of the door/window. The
+    // backend reads it the same way (OpeningGeometry.java).
     offset: number;
     width: number;
     height: number;
@@ -464,10 +466,8 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
   // Real scanned wall segments if the backend has them; otherwise fall back to
   // an idealized rectangle synthesized from width/depth (older uploads/samples
   // won't have `walls` yet).
-  const walls =
-    item.walls && item.walls.length > 0
-      ? item.walls.map((wall) => toWallSegment(wall, width, depth))
-      : createRectangularWalls(width, depth);
+  const scannedWalls = (item.walls ?? []).map((wall) => toWallSegment(wall, width, depth));
+  const walls = scannedWalls.length > 0 ? scannedWalls : createRectangularWalls(width, depth);
 
   return {
     id: `api-room-${item.roomId}`,
@@ -502,8 +502,8 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
       environment: "bright-neutral-studio",
     },
     walls,
-    doors: toOpenings(item.openings, "door", "현관", width, depth, walls),
-    windows: toOpenings(item.openings, "window", "창문", width, depth, walls),
+    doors: toOpenings(item.openings, "door", "현관", width, depth, walls, scannedWalls),
+    windows: toOpenings(item.openings, "window", "창문", width, depth, walls, scannedWalls),
     furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth, walls)),
   };
 }
@@ -567,14 +567,15 @@ function toOpenings(
   roomWidth: number,
   roomDepth: number,
   walls: WallSegment[],
+  scannedWalls: WallSegment[],
 ): Opening[] {
   const matches = openings.filter((opening) => opening.type === type);
 
   if (matches.length === 0) {
-    return [toOpening(defaultOpening(type, roomWidth), label, roomWidth, roomDepth, walls)];
+    return [toOpening(defaultOpening(type, roomWidth), label, roomWidth, roomDepth, walls, scannedWalls)];
   }
 
-  return matches.map((opening, index) => toOpening(opening, label, roomWidth, roomDepth, walls, index));
+  return matches.map((opening, index) => toOpening(opening, label, roomWidth, roomDepth, walls, scannedWalls, index));
 }
 
 // The backend only ever sends a symbolic wall side ("north"/"east"/...) plus a
@@ -683,9 +684,10 @@ function toOpening(
   roomWidth: number,
   roomDepth: number,
   walls: WallSegment[],
+  scannedWalls: WallSegment[],
   index = 0,
 ): Opening {
-  const idealizedPosition = openingPosition(opening.wall, opening.offset, roomWidth, roomDepth, walls);
+  const idealizedPosition = openingPosition(opening.wall, opening.offset, roomWidth, roomDepth, scannedWalls);
   const snapped = snapToWall(idealizedPosition, walls, opening.width / 2, opening.wall);
 
   return {
@@ -721,14 +723,18 @@ function toOpening(
 // fall back to the previous perfect-rectangle math; `snapToWall()` in the
 // caller then corrects that idealized guess against the real wall geometry
 // same as before.
+//
+// `scannedWalls` must hold only the walls the backend sent. The rectangle walls
+// synthesized for wall-less rooms are also named "south"/"west" but start from
+// the far corner, so matching them here would mirror the opening.
 function openingPosition(
   wall: string,
   offset: number,
   roomWidth: number,
   roomDepth: number,
-  walls: WallSegment[],
+  scannedWalls: WallSegment[],
 ) {
-  const matched = walls.find((candidate) => candidate.id === wall);
+  const matched = scannedWalls.find((candidate) => candidate.id === wall);
   if (matched) {
     const dx = matched.end.x - matched.start.x;
     const dz = matched.end.z - matched.start.z;

@@ -143,6 +143,10 @@ UUID client isolation을 사용하는 앱은 `X-RoomFit-Client-Id` header를 함
 가구 width/depth는 회전하지 않은 가구 자체의 크기이며 schemaVersion: 2를 함께 보냅니다.
 schemaVersion이 없으면 구버전 앱으로 보고, 앱 스캔 가구 중 90°/270°인 것만 서버가 변환합니다.
 
+openings[].offset은 벽 시작점(walls[].start)에서 문/창문의 가운데까지의 거리입니다.
+openings[].wall은 walls[].id를 먼저 찾고, 맞는 벽이 없는 옛 데이터에서만 north(z=0), south(z=depth),
+west(x=0), east(x=width)로 보고 x=0 또는 z=0에서부터 잽니다.
+
 Request
 {
   "schemaVersion": 2,

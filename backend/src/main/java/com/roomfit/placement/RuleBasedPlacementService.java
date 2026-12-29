@@ -10,6 +10,7 @@ import com.roomfit.room.Furniture;
 import com.roomfit.room.FurnitureBoundary;
 import com.roomfit.room.FurnitureStatus;
 import com.roomfit.room.Opening;
+import com.roomfit.room.OpeningGeometry;
 import com.roomfit.room.Position;
 import com.roomfit.room.Room;
 
@@ -467,21 +468,17 @@ public class RuleBasedPlacementService implements PlacementService {
         int order = 0;
         for (Opening opening : room.getOpenings()) {
             if (!"window".equals(opening.getType())) continue;
-            PlacementCandidate candidate = windowCandidate(spec, usable, opening, order++);
+            PlacementCandidate candidate = windowCandidate(spec, room, usable, opening, order++);
             if (candidate != null) candidates.add(candidate);
         }
         return candidates;
     }
 
-    private PlacementCandidate windowCandidate(FurnitureSpec spec, FurnitureBoundary.UsableBounds usable,
+    private PlacementCandidate windowCandidate(FurnitureSpec spec, Room room, FurnitureBoundary.UsableBounds usable,
                                                Opening opening, int order) {
-        double rotation = switch (opening.getWall()) {
-            case "south" -> 0;
-            case "east" -> 90;
-            case "north" -> 180;
-            case "west" -> 270;
-            default -> -1;
-        };
+        OpeningGeometry window = OpeningGeometry.of(room, opening).orElse(null);
+        if (window == null) return null;
+        int rotation = window.outerWallRotation(room).orElse(-1);
         if (rotation < 0) return null;
         FurnitureBoundary.Footprint footprint = footprint(spec, rotation);
         double minCenterX = usable.minX() - footprint.minX();
@@ -489,13 +486,13 @@ public class RuleBasedPlacementService implements PlacementService {
         double minCenterZ = usable.minZ() - footprint.minZ();
         double maxCenterZ = usable.maxZ() - footprint.maxZ();
         if (maxCenterX < minCenterX || maxCenterZ < minCenterZ) return null;
-        double openingCenter = opening.getOffset() + opening.getWidth() / 2.0;
-        Position position = switch (opening.getWall()) {
-            case "south" -> new Position(clamp(openingCenter, minCenterX, maxCenterX), minCenterZ);
-            case "east" -> new Position(maxCenterX, clamp(openingCenter, minCenterZ, maxCenterZ));
-            case "north" -> new Position(clamp(openingCenter, minCenterX, maxCenterX), maxCenterZ);
-            case "west" -> new Position(minCenterX, clamp(openingCenter, minCenterZ, maxCenterZ));
-            default -> throw new IllegalStateException("Unsupported window wall " + opening.getWall());
+        double x = clamp(window.center().getX(), minCenterX, maxCenterX);
+        double z = clamp(window.center().getZ(), minCenterZ, maxCenterZ);
+        Position position = switch (rotation) {
+            case 0 -> new Position(x, minCenterZ);
+            case 90 -> new Position(maxCenterX, z);
+            case 180 -> new Position(x, maxCenterZ);
+            default -> new Position(minCenterX, z);
         };
         return new PlacementCandidate(position, rotation, PlacementRelation.WINDOW, order);
     }

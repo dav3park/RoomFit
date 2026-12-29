@@ -7,7 +7,8 @@ import jakarta.persistence.Embeddable;
 /**
  * 문/창문 도메인 모델.
  * wall: 레거시 north/south/east/west 리터럴 또는 Room.walls[]의 wall id 참조.
- * offset: 해당 벽 시작점(Wall.start) 기준 벽을 따라 떨어진 거리(meter).
+ * offset: 해당 벽 시작점(Wall.start)에서 벽을 따라 문/창문 "가운데"까지의 거리(meter).
+ * 방 안의 실제 위치가 필요하면 offset을 직접 계산하지 말고 OpeningGeometry를 쓴다.
  * 비정형(직사각형이 아닌) 방은 스캔된 벽이 4개보다 많거나 어느 방향에도
  * 깔끔히 대응되지 않을 수 있어, wall 필드는 4방향 리터럴 대신 실제
  * Room.walls[].id를 참조하는 것을 표준으로 한다 — 레거시 리터럴은 walls가
@@ -27,7 +28,7 @@ public class Opening {
     private String wall;
     // "offset"은 H2/PostgreSQL 예약어라 컬럼명으로 그대로 쓸 수 없어 opening_offset으로 매핑.
     @Column(name = "opening_offset")
-    @Schema(description = "해당 벽 시작점 기준 offset(meter)", example = "0.7")
+    @Schema(description = "해당 벽 시작점에서 문/창문 가운데까지의 거리(meter)", example = "0.7")
     private double offset;
     @Schema(description = "폭(meter)", example = "0.8")
     private double width;

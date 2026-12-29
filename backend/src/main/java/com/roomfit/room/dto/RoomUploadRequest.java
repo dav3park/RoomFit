@@ -94,7 +94,7 @@ public class RoomUploadRequest {
                 + "walls가 비어 있던 과거 업로드/샘플과의 하위 호환을 위해 레거시 north/south/east/west "
                 + "리터럴도 계속 허용된다.", example = "wall-2")
         private String wall;
-        @Schema(description = "해당 벽 시작점 기준 offset(meter)", example = "0.7")
+        @Schema(description = "해당 벽 시작점에서 문/창문 가운데까지의 거리(meter)", example = "0.7")
         private Double offset;
         @Schema(description = "폭(meter)", example = "0.8")
         private Double width;

@@ -55,6 +55,23 @@ VITE_API_BASE_URL=http://localhost:8080
 
 `VITE_`로 시작하는 값은 브라우저 번들에 포함됩니다. API 키나 DB 자격 증명 같은 secret은 이 파일에 넣지 마세요.
 
+### 휴대폰에서 확인하기
+
+Mac과 휴대폰을 같은 Wi-Fi에 연결하고, 터미널 두 개에서 각각 실행합니다. Backend에는 Java 21이 필요합니다.
+
+```bash
+cd backend && ./gradlew bootRun
+```
+
+```bash
+cd web && npm install && npm run dev:phone
+```
+
+웹 터미널에 나오는 `Network` 주소(예: `http://192.168.0.10:5173`)를 휴대폰 브라우저에서 엽니다. 이 실행 방식은 `.env.local` 설정과 관계없이 `/api` 요청을 같은 Mac의 8080번 Backend로 보내므로 운영 서버의 데이터를 바꾸지 않습니다.
+
+- 주소가 열리지 않으면 Mac 방화벽에서 `node`의 연결을 허용했는지, 두 기기가 서로 접속할 수 있는 Wi-Fi인지 확인하세요. 학교나 카페 Wi-Fi는 기기끼리의 연결을 막는 경우가 있습니다.
+- iPhone으로 실제 방을 스캔해 확인하려면 [앱 README](../app/README.md#실제-스캔을-로컬에서-확인하기)를 이어서 따라 하세요.
+
 ## 검증 명령
 
 ```bash

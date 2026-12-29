@@ -53,6 +53,17 @@ LiDAR 또는 RoomPlan을 지원하지 않는 기기에서도 샘플 방·수동 
 
 로컬 Backend를 테스트할 때만 `BackendConfig.baseURL`을 개발 머신의 접근 가능한 주소로 임시 변경하세요. Release/Archive 전에는 반드시 Production 주소로 되돌려야 하며, API 키·DB 비밀번호 같은 secret을 앱 코드 또는 plist에 넣으면 안 됩니다.
 
+### 실제 스캔을 로컬에서 확인하기
+
+LiDAR가 있는 iPhone과 Mac을 같은 Wi-Fi에 연결합니다.
+
+1. [웹 README의 "휴대폰에서 확인하기"](../web/README.md#휴대폰에서-확인하기)대로 Backend와 웹을 실행합니다.
+2. Mac 터미널에서 `echo "http://$(scutil --get LocalHostName).local:5173"`을 실행해 주소를 확인합니다. iOS가 숫자로 된 `http` 주소를 막는 경우가 있어 `.local` 주소를 사용합니다.
+3. `BackendConfig.swift`의 `baseURL`과 `webBaseURL`을 둘 다 그 주소로 바꿉니다. 바꾸지 않으면 스캔한 방이 운영 서버에 올라갑니다.
+4. Xcode에서 iPhone을 선택해 실행하고, 로컬 네트워크 접근을 묻는 창이 나오면 허용합니다.
+5. 방을 스캔해 업로드한 뒤 앱에서 웹을 열어 가구 위치와 방향, 문과 창문 위치를 실제 방과 비교합니다.
+6. 확인이 끝나면 두 주소를 `https://roomfit-khu.kro.kr`로 되돌립니다. 로컬 주소는 커밋하지 않습니다.
+
 ## 데이터 및 개인정보
 
 - 앱은 로그인 토큰이 아닌 익명 UUID 기반 `X-RoomFit-Client-Id` 헤더를 사용합니다.

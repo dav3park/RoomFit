@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import document from '../../../docs/fixtures/workspace-feedback-cases.json';
 import { isCanonicalFurnitureType } from '../canonicalFurnitureType';
 import { isPreferredColorToneId } from '../preferredColorTone';
-import { furnitureDimensionRangeMm } from '../../pages/workspaceDemoState';
+import { furnitureDimensionRangeMm } from '../../workspace/furnitureEditing';
 
 interface SemanticFurniture {
   id: string;

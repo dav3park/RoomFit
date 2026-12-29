@@ -8,15 +8,15 @@ import { Link } from 'react-router-dom';
 import { FiCornerUpLeft, FiCornerUpRight, FiList, FiBox, FiCheck, FiHome, FiRotateCw, FiTrash2, FiSliders, FiLock, FiUnlock, FiX, FiMessageSquare, FiAlertCircle } from 'react-icons/fi';
 import type { IconType } from 'react-icons';
 import Button from '../components/ui/Button';
-import DemoFurnitureCard from './DemoFurnitureCard';
-import DemoSceneTools from './DemoSceneTools';
-import { demoPlacementReason, demoPlacementIssues, demoOverlapHighlights } from './demoPlacement';
+import FurnitureCard from './FurnitureCard';
+import SceneTools from './SceneTools';
+import { placementReason, placementIssues, overlapHighlights } from './placementRules';
 import RoomViewer from '../components/room/RoomViewer';
 import { moveFurnitureInsideRoom, rotateFurnitureInsideRoom } from '../components/room/furnitureBoundary';
 import { FURNITURE_SELECTION_ITEMS, FURNITURE_SELECTION_CATEGORIES } from '../config/furnitureSelectionCatalog';
 import { PREFERRED_COLOR_TONE_OPTIONS, type PreferredColorToneId } from '../config/preferredColorTone';
-import {buildDemoValidationReport} from './demoValidation';
-import DemoValidationPanel from './DemoValidationPanel';
+import {buildValidationReport} from './validationReport';
+import ValidationPanel from './ValidationPanel';
 import {emptyHistory,historyShortcut,recordChange,redoChange,undoChange,type LayoutHistory} from './layoutHistory';
 import RecommendationAlternatives from './RecommendationAlternatives';
 import type {RecommendationAlternative} from '../recommendation/alternatives';
@@ -25,13 +25,13 @@ import {usesTouch} from '../config/touchInput';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {recentProductIds,rememberShown,type ShownRecommendations} from '../recommendation/recentProducts';
 import type { Furniture, RoomLayout, Vector2D } from '../types';
-import { addDemoProduct, resizeDemoFurniture, furnitureDimensionRangeMm, copyDemoRoom, DEMO_PRODUCTS, type DemoProduct } from './workspaceDemoState';
+import { addProduct, resizeFurniture, furnitureDimensionRangeMm, copyRoom, CATALOG_PRODUCTS, type FurnitureProduct } from './furnitureEditing';
 import minimal from '../assets/styles/minimal.webp';
 import natural from '../assets/styles/natural.webp';
 import modern from '../assets/styles/modern.webp';
 import classic from '../assets/styles/classic.webp';
 import midcentury from '../assets/styles/midcentury.webp';
-import './workspaceDemo.css';
+import './workspace.css';
 import type { RecommendationPalette, RecommendationPurpose, RecommendationStyle, RecommendationResult, RecommendationOptions } from '../recommendation/engine';
 import RecommendationThumbnail from '../recommendation/RecommendationThumbnail';
 import { getLayoutAppliedColorScheme, getLayoutAppliedPreferredColorTone } from '../config/appliedColorTone';
@@ -57,7 +57,7 @@ interface WorkspaceEditorProps {
   /** Called after every change. Throws when the layout could not be kept. */
   onSave: (room: RoomLayout) => void;
   /** Why a product cannot be added to the room, if there is a reason. */
-  additionBlockReason?: (room: RoomLayout, product: DemoProduct) => string | null;
+  additionBlockReason?: (room: RoomLayout, product: FurnitureProduct) => string | null;
   // These read the editor with useWorkspaceEditor.
   headerActions: ReactNode;
   roomPanel: ReactNode;
@@ -69,8 +69,8 @@ interface LayoutSnapshot { room: RoomLayout; palette: PreferredColorToneId | nul
 
 /** The editor that the workspace and its demo share. What differs between them comes in through the props. */
 export default function WorkspaceEditor({initialRoom, initialTone, source, badge, banner, saveWarning, messages, onSave, additionBlockReason, headerActions, roomPanel, resultsPanel, dialogs}: WorkspaceEditorProps) {
-  const [room, setRoom] = useState(() => copyDemoRoom(initialRoom));
-  const [baseline, setBaseline] = useState(() => copyDemoRoom(initialRoom));
+  const [room, setRoom] = useState(() => copyRoom(initialRoom));
+  const [baseline, setBaseline] = useState(() => copyRoom(initialRoom));
   const [tool, setTool] = useState<ToolId>('room');
   const [panelOpen, setPanelOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -129,10 +129,10 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
   }, []);
   const displayedRoom = candidate ?? room;
   const selected = room.furniture.find(item => item.id === selectedId);
-  const spaceRules = demoOverlapHighlights(displayedRoom);
-  const validationReport = buildDemoValidationReport(displayedRoom,spaceRules);
+  const spaceRules = overlapHighlights(displayedRoom);
+  const validationReport = buildValidationReport(displayedRoom,spaceRules);
   const hasValidationIssues = validationReport.items.length > 0;
-  const products = DEMO_PRODUCTS.filter(product => {
+  const products = CATALOG_PRODUCTS.filter(product => {
     const meta = FURNITURE_SELECTION_ITEMS.find(item => item.canonicalType === product.furnitureType);
     return (category === '전체' || meta?.category === category) && product.label.includes(search.trim());
   });
@@ -198,12 +198,12 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
     if (candidate || current.furniture.some(item => item.id === id && isImmovableFixture(item))) return;
     changeRoom({ ...current, furniture: current.furniture.map(item => item.id === id ? { ...rotateFurnitureInsideRoom(current, item, item.rotationY + Math.PI / 2), status: 'user_modified' } : item) });
   }
-  function place(product: DemoProduct, drag = false) {
+  function place(product: FurnitureProduct, drag = false) {
     if (candidate || busy) return;
     const block = additionBlockReason?.(room, product);
     if (block) { setNotice(block); return; }
     dragRejection.current = null;
-    const item = addDemoProduct(room, product).furniture.at(-1)!;
+    const item = addProduct(room, product).furniture.at(-1)!;
     pendingRef.current = item; setPending(item); setSelectedId(null);
     if (!drag && window.innerWidth <= 760) { setPanelOpen(false); stage.current?.scrollIntoView({block: 'start'}); }
     setNotice(usesTouch() ? '배치 미리보기입니다. 가구를 끌거나 바닥을 눌러 위치를 정한 뒤 추가하세요.' : '배치 미리보기입니다. 바닥을 눌러 위치를 지정한 뒤 추가하세요. 이미지를 바닥으로 끌어 놓아도 됩니다.');
@@ -212,21 +212,21 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
     if (!pendingRef.current) return;
     const next = { ...pendingRef.current, position };
     pendingRef.current = next; setPending(next);
-    if (draggingProduct) setNotice(demoPlacementReason(room, next) ?? (demoPlacementIssues(room,next).some(issue=>issue.type==='BODY_COLLISION') ? '가구가 겹치지만 놓으면 추가됩니다. 빨간 표시를 확인하세요.' : '배치 가능한 위치입니다. 놓으면 가구를 한 번 추가합니다.'));
+    if (draggingProduct) setNotice(placementReason(room, next) ?? (placementIssues(room,next).some(issue=>issue.type==='BODY_COLLISION') ? '가구가 겹치지만 놓으면 추가됩니다. 빨간 표시를 확인하세요.' : '배치 가능한 위치입니다. 놓으면 가구를 한 번 추가합니다.'));
   }
   function commitPlacement(position?: Vector2D) {
     const current = pendingRef.current;
     if (!current || candidate) return;
     const item = position ? { ...current, position } : current;
-    const reason = demoPlacementReason(room, item);
+    const reason = placementReason(room, item);
     if (reason) { dragRejection.current = reason; pointPlacement(item.position); setNotice(`배치할 수 없습니다: ${reason}`); return; }
     cancelPlacement(); changeRoom({ ...latestRoom.current, furniture: [...latestRoom.current.furniture, item] }); setSelectedId(item.id); setPanelOpen(false);
-    setNotice(demoPlacementIssues(room,item).some(issue=>issue.type==='BODY_COLLISION') ? '가구를 추가했습니다. 다른 가구와 겹친 부분은 빨간색으로 표시됩니다.' : messages.added);
+    setNotice(placementIssues(room,item).some(issue=>issue.type==='BODY_COLLISION') ? '가구를 추가했습니다. 다른 가구와 겹친 부분은 빨간색으로 표시됩니다.' : messages.added);
   }
   function openRoom(next: RoomLayout) {
     cancelPlacement();
     consultationDraft.reset();
-    setBaseline(copyDemoRoom(next)); changeRoom(copyDemoRoom(next)); setHistory(emptyHistory()); setSelectedId(null); setAppliedPalette(null);
+    setBaseline(copyRoom(next)); changeRoom(copyRoom(next)); setHistory(emptyHistory()); setSelectedId(null); setAppliedPalette(null);
   }
   function closePanel() { setPanelOpen(false); panelToggle.current?.focus(); }
   function stopGeneration() { preparationRef.current?.abort(); preparationRef.current = null; setPreparing(false); workerRef.current?.terminate(); workerRef.current = null; setGenerating(false); setSearchingAlternatives(false); }
@@ -261,7 +261,7 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
   function runGeneration(options:RecommendationOptions) {
     stopGeneration(); cancelPlacement(); setCandidate(null); setRecommendations(null); clearAlternatives(); setSelectedId(null); setGenerating(true);
     setNotice('상품 태그를 비교하고, 문·수납 개폐와 60 cm 이동 통로를 확인하고 있습니다.');
-    const original=copyDemoRoom(latestRoom.current);
+    const original=copyRoom(latestRoom.current);
     try {
       const worker = new Worker(new URL('../recommendation/worker.ts', import.meta.url), {type:'module'});
       workerRef.current = worker;
@@ -303,7 +303,7 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
     if (operationRef.current) return;
     operationRef.current = true; setBusy(true); cancelPlacement();
     try {
-      await action(copyDemoRoom(latestRoom.current));
+      await action(copyRoom(latestRoom.current));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : '저장하지 못했습니다. 현재 편집 내용을 유지합니다. 다시 시도해 주세요.');
     } finally { operationRef.current = false; setBusy(false); }
@@ -315,34 +315,34 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
   function showFurniture(id: string) {
     setSelectedId(id);
     if(window.innerWidth<=760)setPanelOpen(false);
-    stage.current?.querySelector<HTMLElement>('.demo-viewer')?.focus({preventScroll:true});
+    stage.current?.querySelector<HTMLElement>('.workspace-viewer')?.focus({preventScroll:true});
   }
 
   const editing = pending ?? selected;
-  const editingRules = pending ? demoOverlapHighlights({...room,furniture:[...room.furniture,pending]}) : spaceRules;
-  const originalDimensions = editing && (editing.resizeBaseDimensions ?? DEMO_PRODUCTS.find(product => product.productId === editing.productId)?.dimensions ?? baseline.furniture.find(item => item.id === editing.id)?.dimensions ?? editing.dimensions);
+  const editingRules = pending ? overlapHighlights({...room,furniture:[...room.furniture,pending]}) : spaceRules;
+  const originalDimensions = editing && (editing.resizeBaseDimensions ?? CATALOG_PRODUCTS.find(product => product.productId === editing.productId)?.dimensions ?? baseline.furniture.find(item => item.id === editing.id)?.dimensions ?? editing.dimensions);
   function resizeEditing(axis: 'width' | 'depth', value: number, absolute = false) {
     if (!editing || !originalDimensions) return;
     const current = pendingRef.current ?? latestRoom.current.furniture.find(item => item.id === editing.id);
     if (!current) return;
     const delta = absolute ? value - current.dimensions[axis] : value;
-    const next = resizeDemoFurniture(latestRoom.current, current, originalDimensions, axis, delta);
+    const next = resizeFurniture(latestRoom.current, current, originalDimensions, axis, delta);
     if (pendingRef.current) { pendingRef.current = next; setPending(next); }
     else transformSelected(() => next);
   }
-  const editToolbar = editing && <div className={`demo-floating-toolbar ${compact ? 'demo-toolbar-docked' : ''}`} role="group" aria-label={pending ? '가구 배치 미리보기' : '선택 가구 편집'} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
-    <div className="demo-toolbar-title"><strong>{editing.name}{pending ? ' · 미리보기' : ''}</strong><button className="demo-icon-button" aria-label={pending ? '배치 취소' : '가구 선택 해제'} onClick={() => { cancelPlacement(); setSelectedId(null); }}><FiX /></button></div>
-    {!pending && isImmovableFixture(editing) ? <p className="demo-toolbar-note" role="status">고정설비라 이동·삭제할 수 없습니다.</p> : <div className="demo-toolbar-actions">
-      <button className="demo-outline" aria-label="90° 회전" title="90° 회전" onClick={() => { if (pending) { const next={...pending,rotationY:pending.rotationY+Math.PI/2}; pendingRef.current=next; setPending(next); } else rotate(editing.id); }}><FiRotateCw /></button>
-      <button className="demo-outline" aria-label={pending ? '배치 취소' : '가구 삭제'} title={pending ? '배치 취소' : '가구 삭제'} onClick={() => { if (pending) cancelPlacement(); else { changeRoom({...latestRoom.current,furniture:latestRoom.current.furniture.filter(item=>item.id!==editing.id)}); setSelectedId(null); } }}><FiTrash2 /></button>
-      {!pending && !isFixtureFurniture(editing) && <button className="demo-outline" aria-label="추천에서 가구 고정" aria-pressed={!!editing.recommendationLocked} title="추천에서 상품·위치·크기 고정" onClick={()=>transformSelected(item=>({...item,recommendationLocked:!item.recommendationLocked}))}>{editing.recommendationLocked ? <FiLock /> : <FiUnlock />}</button>}
-      <div className="demo-toolbar-sizes">{axes.map(axis => <DimensionControl key={`${editing.id}-${axis.id}`} label={`가구 ${axis.label}`} displayLabel={axis.label} base={originalDimensions![axis.id]} value={editing.dimensions[axis.id]} onChange={delta => resizeEditing(axis.id,delta)} onSet={value => resizeEditing(axis.id,value,true)} />)}</div>
-      {pending && <button className="demo-outline" disabled={!!demoPlacementReason(room,pending)} onClick={() => commitPlacement()}>이 위치에 추가</button>}
+  const editToolbar = editing && <div className={`workspace-floating-toolbar ${compact ? 'workspace-toolbar-docked' : ''}`} role="group" aria-label={pending ? '가구 배치 미리보기' : '선택 가구 편집'} onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+    <div className="workspace-toolbar-title"><strong>{editing.name}{pending ? ' · 미리보기' : ''}</strong><button className="workspace-icon-button" aria-label={pending ? '배치 취소' : '가구 선택 해제'} onClick={() => { cancelPlacement(); setSelectedId(null); }}><FiX /></button></div>
+    {!pending && isImmovableFixture(editing) ? <p className="workspace-toolbar-note" role="status">고정설비라 이동·삭제할 수 없습니다.</p> : <div className="workspace-toolbar-actions">
+      <button className="workspace-outline" aria-label="90° 회전" title="90° 회전" onClick={() => { if (pending) { const next={...pending,rotationY:pending.rotationY+Math.PI/2}; pendingRef.current=next; setPending(next); } else rotate(editing.id); }}><FiRotateCw /></button>
+      <button className="workspace-outline" aria-label={pending ? '배치 취소' : '가구 삭제'} title={pending ? '배치 취소' : '가구 삭제'} onClick={() => { if (pending) cancelPlacement(); else { changeRoom({...latestRoom.current,furniture:latestRoom.current.furniture.filter(item=>item.id!==editing.id)}); setSelectedId(null); } }}><FiTrash2 /></button>
+      {!pending && !isFixtureFurniture(editing) && <button className="workspace-outline" aria-label="추천에서 가구 고정" aria-pressed={!!editing.recommendationLocked} title="추천에서 상품·위치·크기 고정" onClick={()=>transformSelected(item=>({...item,recommendationLocked:!item.recommendationLocked}))}>{editing.recommendationLocked ? <FiLock /> : <FiUnlock />}</button>}
+      <div className="workspace-toolbar-sizes">{axes.map(axis => <DimensionControl key={`${editing.id}-${axis.id}`} label={`가구 ${axis.label}`} displayLabel={axis.label} base={originalDimensions![axis.id]} value={editing.dimensions[axis.id]} onChange={delta => resizeEditing(axis.id,delta)} onSet={value => resizeEditing(axis.id,value,true)} />)}</div>
+      {pending && <button className="workspace-outline" disabled={!!placementReason(room,pending)} onClick={() => commitPlacement()}>이 위치에 추가</button>}
     </div>}
-    <p className="demo-toolbar-note" role="status" title={editingRules.reasons.get(editing.id)?.join(' · ')}>{
-      (pending && demoPlacementReason(room,pending)) ||
+    <p className="workspace-toolbar-note" role="status" title={editingRules.reasons.get(editing.id)?.join(' · ')}>{
+      (pending && placementReason(room,pending)) ||
       (editingRules.status.get(editing.id) === 'blocked' ? '충돌·개폐 공간 침범' : editingRules.status.get(editing.id) === 'warning' ? '권장 접근 공간 주의' : '여유 공간 확보')
-    }{pending && !demoPlacementReason(room,pending) ? ' · 추가 가능' : ''}</p>
+    }{pending && !placementReason(room,pending) ? ' · 추가 가능' : ''}</p>
 
   </div>;
 
@@ -351,43 +351,43 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
     notify: setNotice, change: changeRoom, open: openRoom, openTool, hidePanel: () => setPanelOpen(false), showFurniture, cancelPlacement, leave,
   };
 
-  return <WorkspaceEditorContext value={editor}><main className={`workspace-demo ${banner ? '' : 'workspace-service'}`} aria-busy={busy || generating || preparing} data-saving={busy}>
-    <header className="demo-header">
-      <Link to="/" className="demo-logo">ROOMFIT</Link>
-      <span className="demo-name">배치 작업실 {badge && <span className="demo-badge">{badge}</span>}</span>
-      <div className="demo-header-actions">{headerActions}</div>
+  return <WorkspaceEditorContext value={editor}><main className={`workspace ${banner ? '' : 'workspace-full-height'}`} aria-busy={busy || generating || preparing} data-saving={busy}>
+    <header className="workspace-header">
+      <Link to="/" className="workspace-logo">ROOMFIT</Link>
+      <span className="workspace-name">배치 작업실 {badge && <span className="workspace-badge">{badge}</span>}</span>
+      <div className="workspace-header-actions">{headerActions}</div>
     </header>
-    {banner && <div className="demo-disclaimer">{banner}</div>}
-    <div className={`demo-workspace ${panelOpen ? '' : 'demo-panel-collapsed'} ${selected && !candidate ? 'demo-has-selection' : ''}`}>
-      <section className="demo-tools" aria-label="작업 도구">
-        <div className="demo-tool-buttons">{tools.map(({ id, label, icon: Icon }) => <button key={id} ref={tool === id ? panelToggle : undefined} title={label} aria-label={label} aria-describedby={id==='results'&&hasValidationIssues?'demo-validation-status':undefined} aria-pressed={tool === id && panelOpen} aria-controls="demo-tool-panel" onClick={() => { setPanelOpen(tool !== id || !panelOpen); setTool(id); }}><Icon aria-hidden="true" /><span>{label}</span>{id==='results'&&hasValidationIssues&&<FiAlertCircle className="demo-validation-alert" aria-hidden="true" />}</button>)}</div>
-        <p id="demo-validation-status" className="sr-only" role="status">{hasValidationIssues?'표시 중인 배치에 확인할 문제가 있습니다.':'표시 중인 배치에 확인할 문제가 없습니다.'}</p>
+    {banner && <div className="workspace-banner">{banner}</div>}
+    <div className={`workspace-body ${panelOpen ? '' : 'workspace-panel-collapsed'} ${selected && !candidate ? 'workspace-has-selection' : ''}`}>
+      <section className="workspace-tools" aria-label="작업 도구">
+        <div className="workspace-tool-buttons">{tools.map(({ id, label, icon: Icon }) => <button key={id} ref={tool === id ? panelToggle : undefined} title={label} aria-label={label} aria-describedby={id==='results'&&hasValidationIssues?'workspace-validation-status':undefined} aria-pressed={tool === id && panelOpen} aria-controls="workspace-tool-panel" onClick={() => { setPanelOpen(tool !== id || !panelOpen); setTool(id); }}><Icon aria-hidden="true" /><span>{label}</span>{id==='results'&&hasValidationIssues&&<FiAlertCircle className="workspace-validation-alert" aria-hidden="true" />}</button>)}</div>
+        <p id="workspace-validation-status" className="sr-only" role="status">{hasValidationIssues?'표시 중인 배치에 확인할 문제가 있습니다.':'표시 중인 배치에 확인할 문제가 없습니다.'}</p>
 
       </section>
-      {panelOpen && <aside id="demo-tool-panel" className="demo-tool-panel" aria-label={tools.find(item => item.id === tool)!.label}>
-        <div className="demo-panel-heading"><h2>{tools.find(item => item.id === tool)!.label}</h2><button aria-label="작업 패널 닫기" className="demo-icon-button" onClick={closePanel}><FiX /></button></div>
-        <div className="demo-panel-content">
+      {panelOpen && <aside id="workspace-tool-panel" className="workspace-tool-panel" aria-label={tools.find(item => item.id === tool)!.label}>
+        <div className="workspace-panel-heading"><h2>{tools.find(item => item.id === tool)!.label}</h2><button aria-label="작업 패널 닫기" className="workspace-icon-button" onClick={closePanel}><FiX /></button></div>
+        <div className="workspace-panel-content">
           {tool === 'room' && <>
             {roomPanel}
-            <section className="demo-section"><h3>가구 스캔 보정</h3><p className="demo-help">가구를 선택하면 작은 도구막대에서 가로·세로를 보정할 수 있어요.</p>{room.furniture.map(item => <button key={item.id} className="demo-list-row" aria-pressed={selectedId === item.id} disabled={!!candidate} onClick={() => { setSelectedId(item.id); setPanelOpen(false); }}>{item.name}<span>{Math.round(item.dimensions.width * 1000)} mm</span></button>)}</section>
+            <section className="workspace-section"><h3>가구 스캔 보정</h3><p className="workspace-help">가구를 선택하면 작은 도구막대에서 가로·세로를 보정할 수 있어요.</p>{room.furniture.map(item => <button key={item.id} className="workspace-list-row" aria-pressed={selectedId === item.id} disabled={!!candidate} onClick={() => { setSelectedId(item.id); setPanelOpen(false); }}>{item.name}<span>{Math.round(item.dimensions.width * 1000)} mm</span></button>)}</section>
           </>}
-          {tool === 'room' && <>          <details className="demo-furniture-list"><summary>배치된 가구 ({room.furniture.length})</summary>{room.furniture.map(item => <button key={item.id} disabled={!!candidate} aria-pressed={selectedId === item.id} className="demo-list-row" onClick={() => { setSelectedId(item.id); setPanelOpen(false); }}>{item.name}{selectedId === item.id && <FiCheck />}</button>)}{!room.furniture.length && <p className="demo-help">가구 탐색에서 상품을 추가해 주세요.</p>}</details></>}
+          {tool === 'room' && <>          <details className="workspace-furniture-list"><summary>배치된 가구 ({room.furniture.length})</summary>{room.furniture.map(item => <button key={item.id} disabled={!!candidate} aria-pressed={selectedId === item.id} className="workspace-list-row" onClick={() => { setSelectedId(item.id); setPanelOpen(false); }}>{item.name}{selectedId === item.id && <FiCheck />}</button>)}{!room.furniture.length && <p className="workspace-help">가구 탐색에서 상품을 추가해 주세요.</p>}</details></>}
           {tool === 'furniture' && <>
-            <p className="demo-help">{usesTouch() ? '상품을 누르면 방에 미리보기가 나타나요. 끌어서 위치를 정한 뒤 추가하세요.' : '이미지나 상품명을 바닥으로 끌어 배치하세요. 클릭하면 위치를 지정합니다. 회전 아이콘으로 미리보기를 돌려볼 수 있습니다.'}</p>
-            <label className="demo-field">가구 검색<input value={search} onChange={event => setSearch(event.target.value)} placeholder="상품 이름으로 찾기" /></label>
-            <label className="demo-field">종류<select value={category} onChange={event => setCategory(event.target.value)}>{FURNITURE_SELECTION_CATEGORIES.map(item => <option key={item}>{item}</option>)}</select></label>
-            <div className="demo-catalog">{products.map(product => <DemoFurnitureCard key={product.productId} product={product} disabled={!!candidate} onAdd={() => place(product)} onDragStart={() => { setDraggingProduct(true); place(product, true); }} onDragEnd={() => { if (pendingRef.current) setNotice(dragRejection.current ? `배치할 수 없습니다: ${dragRejection.current}` : '드래그 배치를 취소했습니다. 가구는 추가되지 않았습니다.'); cancelPlacement(); }} />)}</div>
-            {!products.length && <p className="demo-help">일치하는 상품이 없습니다. 검색어를 바꿔 주세요.</p>}
+            <p className="workspace-help">{usesTouch() ? '상품을 누르면 방에 미리보기가 나타나요. 끌어서 위치를 정한 뒤 추가하세요.' : '이미지나 상품명을 바닥으로 끌어 배치하세요. 클릭하면 위치를 지정합니다. 회전 아이콘으로 미리보기를 돌려볼 수 있습니다.'}</p>
+            <label className="workspace-field">가구 검색<input value={search} onChange={event => setSearch(event.target.value)} placeholder="상품 이름으로 찾기" /></label>
+            <label className="workspace-field">종류<select value={category} onChange={event => setCategory(event.target.value)}>{FURNITURE_SELECTION_CATEGORIES.map(item => <option key={item}>{item}</option>)}</select></label>
+            <div className="workspace-catalog">{products.map(product => <FurnitureCard key={product.productId} product={product} disabled={!!candidate} onAdd={() => place(product)} onDragStart={() => { setDraggingProduct(true); place(product, true); }} onDragEnd={() => { if (pendingRef.current) setNotice(dragRejection.current ? `배치할 수 없습니다: ${dragRejection.current}` : '드래그 배치를 취소했습니다. 가구는 추가되지 않았습니다.'); cancelPlacement(); }} />)}</div>
+            {!products.length && <p className="workspace-help">일치하는 상품이 없습니다. 검색어를 바꿔 주세요.</p>}
           </>}
           {tool === 'consultation' && <DesignConsultationPanel draft={consultationDraft} onGenerate={()=>void generateConsultation()} preparing={preparing} generating={generating&&!!consultationReport} busy={busy}
             report={consultationReport} preparationError={consultationError} onCancel={()=>{stopGeneration();setNotice('추천 생성을 취소했습니다. 현재 배치는 유지됩니다.');}} />}
           {tool === 'results' && <>
-            <DemoValidationPanel report={validationReport} preview={!!candidate} selectedId={selectedId} onSelect={candidate?undefined:showFurniture} />
+            <ValidationPanel report={validationReport} preview={!!candidate} selectedId={selectedId} onSelect={candidate?undefined:showFurniture} />
             {resultsPanel}
           </>}
           {tool === 'ai' && <>
-            <p className="demo-help">취향과 유지할 조건을 골라 최대 3개의 배치를 비교하세요. 적용하기 전에는 현재 배치를 바꾸지 않습니다.</p>
-            <section className="demo-section" aria-labelledby="recommendation-conditions-title">
+            <p className="workspace-help">취향과 유지할 조건을 골라 최대 3개의 배치를 비교하세요. 적용하기 전에는 현재 배치를 바꾸지 않습니다.</p>
+            <section className="workspace-section" aria-labelledby="recommendation-conditions-title">
               <h3 id="recommendation-conditions-title">유지할 조건</h3>
               <div className="recommendation-conditions">
                 <label className="recommendation-condition">
@@ -401,65 +401,65 @@ export default function WorkspaceEditor({initialRoom, initialTone, source, badge
                   <span><strong id="keep-sizes-title">기존 가구 크기 유지</strong><span id="keep-sizes-description">{keepTypes?'가로·세로·높이를 현재 크기로 유지해요.':'종류·개수 유지를 먼저 선택해 주세요.'}</span></span>
                 </label>
               </div>
-              <p className="demo-help">선택한 조건을 지키며 상품과 배치를 새로 추천해요.</p>
-              <p className="demo-help">가구 도구막대의 자물쇠로 상품·위치·크기를 고정할 수 있어요. 선택한 색감은 고정 가구에도 적용됩니다.</p>
+              <p className="workspace-help">선택한 조건을 지키며 상품과 배치를 새로 추천해요.</p>
+              <p className="workspace-help">가구 도구막대의 자물쇠로 상품·위치·크기를 고정할 수 있어요. 선택한 색감은 고정 가구에도 적용됩니다.</p>
             </section>
-            <section className="demo-section"><h3>라이프스타일</h3><div className="demo-choice-grid">{purposes.map(item => <button key={item} className="demo-choice" aria-pressed={purpose === item} onClick={() => updateInput(() => setPurpose(item))}>{item}</button>)}</div></section>
-            <section className="demo-section"><h3>선호하는 색감</h3><div className="demo-palette"><button aria-label="선택 안 함 · 자동 색 조합" aria-pressed={palette==='auto'} onClick={()=>updateInput(()=>setPalette('auto'))}><span className="demo-palette-auto">자동</span>선택 안 함</button>{PREFERRED_COLOR_TONE_OPTIONS.map(item => <button key={item.id} aria-label={item.label} aria-pressed={palette === item.id} onClick={() => updateInput(() => setPalette(item.id))}><span style={{ background: item.colors.length > 1 ? `linear-gradient(135deg, ${item.colors[0]} 50%, ${item.colors[1]} 50%)` : item.colors[0] }} />{item.label}</button>)}</div><p className="demo-help">{palette==='auto'?'스타일·라이프스타일·바닥색에 맞는 색 조합을 추천안마다 제안합니다.':'선택한 색감을 가구의 재질과 부위에 나눠 적용합니다.'}</p></section>
-            <section className="demo-section"><h3>인테리어 스타일</h3><p className="demo-help">이미지 선택이 추천 스타일 선택으로 연결됩니다.</p><div className="demo-style-grid">{styles.map(item => <button key={item.id} aria-label={item.title} aria-pressed={style === item.id} onClick={() => updateInput(() => setStyle(item.id))}><img src={item.image} alt={item.title} /><span>{item.title}</span>{style === item.id && <FiCheck aria-hidden="true" />}</button>)}</div></section>
+            <section className="workspace-section"><h3>라이프스타일</h3><div className="workspace-choice-grid">{purposes.map(item => <button key={item} className="workspace-choice" aria-pressed={purpose === item} onClick={() => updateInput(() => setPurpose(item))}>{item}</button>)}</div></section>
+            <section className="workspace-section"><h3>선호하는 색감</h3><div className="workspace-palette"><button aria-label="선택 안 함 · 자동 색 조합" aria-pressed={palette==='auto'} onClick={()=>updateInput(()=>setPalette('auto'))}><span className="workspace-palette-auto">자동</span>선택 안 함</button>{PREFERRED_COLOR_TONE_OPTIONS.map(item => <button key={item.id} aria-label={item.label} aria-pressed={palette === item.id} onClick={() => updateInput(() => setPalette(item.id))}><span style={{ background: item.colors.length > 1 ? `linear-gradient(135deg, ${item.colors[0]} 50%, ${item.colors[1]} 50%)` : item.colors[0] }} />{item.label}</button>)}</div><p className="workspace-help">{palette==='auto'?'스타일·라이프스타일·바닥색에 맞는 색 조합을 추천안마다 제안합니다.':'선택한 색감을 가구의 재질과 부위에 나눠 적용합니다.'}</p></section>
+            <section className="workspace-section"><h3>인테리어 스타일</h3><p className="workspace-help">이미지 선택이 추천 스타일 선택으로 연결됩니다.</p><div className="workspace-style-grid">{styles.map(item => <button key={item.id} aria-label={item.title} aria-pressed={style === item.id} onClick={() => updateInput(() => setStyle(item.id))}><img src={item.image} alt={item.title} /><span>{item.title}</span>{style === item.id && <FiCheck aria-hidden="true" />}</button>)}</div></section>
             <div className="recommendation-actions">
               <Button onClick={generate} disabled={generating || busy} className="w-full">{generating ? '배치 계산 중…' : '추천 생성'}</Button>
-              {generating && <button className="demo-outline" onClick={()=>{stopGeneration();setNotice('추천 생성을 취소했습니다. 현재 배치는 유지됩니다.');}}>계산 취소</button>}
+              {generating && <button className="workspace-outline" onClick={()=>{stopGeneration();setNotice('추천 생성을 취소했습니다. 현재 배치는 유지됩니다.');}}>계산 취소</button>}
             </div>
-            <p className="demo-help">창문 가림·문과 수납 개폐·60 cm 통로를 확인하고, 가구 묶음·채광·균형을 비교합니다. 창턱 높이가 없으면 화면의 추정 높이를 사용하며 실제 개폐 방식은 다를 수 있습니다.</p>
+            <p className="workspace-help">창문 가림·문과 수납 개폐·60 cm 통로를 확인하고, 가구 묶음·채광·균형을 비교합니다. 창턱 높이가 없으면 화면의 추정 높이를 사용하며 실제 개폐 방식은 다를 수 있습니다.</p>
 
           </>}
-            {(tool==='ai'||tool==='consultation') && recommendations && <section ref={recommendationResults} tabIndex={-1} className="demo-section" aria-label="추천안 비교">
+            {(tool==='ai'||tool==='consultation') && recommendations && <section ref={recommendationResults} tabIndex={-1} className="workspace-section" aria-label="추천안 비교">
               <h3>추천안 비교</h3>
-              {!!recommendations.proposals.length&&consultationReport&&<details><summary>추천 기준으로 사용한 요청</summary><ul className="demo-issues">{consultationReport.reflected.map((text,index)=><li key={index}>{text}</li>)}</ul></details>}
+              {!!recommendations.proposals.length&&consultationReport&&<details><summary>추천 기준으로 사용한 요청</summary><ul className="workspace-issues">{consultationReport.reflected.map((text,index)=><li key={index}>{text}</li>)}</ul></details>}
               {alternatives&&!chosenAlternative&&<RecommendationAlternatives empty={recommendations.noFit==='empty'} alternatives={alternatives} searching={searchingAlternatives} reasons={recommendations.messages.slice(1)} onChoose={chooseAlternative} onStop={stopGeneration} />}
-              {chosenAlternative&&<div className="recommendation-chosen"><p className="demo-help" role="status"><strong>{chosenAlternative.title}</strong> · 디자인 {chosenAlternative.proposals.length}개</p><button type="button" className="demo-outline" onClick={()=>{setChosenAlternative(null);setCandidate(null);setNotice('현재 편집 배치로 돌아왔습니다. 다른 방법을 고를 수 있습니다.');}}>다른 방법 보기</button></div>}
-              {!alternatives&&recommendations.messages.map(message=><p className="demo-help" key={message} role="status">{message}</p>)}
+              {chosenAlternative&&<div className="recommendation-chosen"><p className="workspace-help" role="status"><strong>{chosenAlternative.title}</strong> · 디자인 {chosenAlternative.proposals.length}개</p><button type="button" className="workspace-outline" onClick={()=>{setChosenAlternative(null);setCandidate(null);setNotice('현재 편집 배치로 돌아왔습니다. 다른 방법을 고를 수 있습니다.');}}>다른 방법 보기</button></div>}
+              {!alternatives&&recommendations.messages.map(message=><p className="workspace-help" key={message} role="status">{message}</p>)}
               {(chosenAlternative??recommendations).proposals.map((proposal,index)=><div key={proposal.id} className="recommendation-proposal">
                 <button className="recommendation-preview" aria-pressed={candidate===proposal.room} onClick={()=>setCandidate(proposal.room)}>
                   <RecommendationThumbnail room={proposal.room} /><RecommendationColourSwatches schemeId={proposal.room.appliedColorSchemeId} /><strong>{index+1}. {proposal.title}</strong>
                   {proposal.features.map(feature=><span key={feature}>{feature}</span>)}<span>사용 위치까지 통로 연결 확인</span>
                 </button>
                 {proposal.consultationAudit&&<details><summary>가구 구성·조건 확인</summary>
-                  <ul className="demo-issues">{proposal.consultationAudit.inventory.map(item=><li key={`${item.type}:${item.name}`}>{item.label} · {item.name} {item.count}개</li>)}</ul>
-                  <ul className="demo-issues">{proposal.consultationAudit.checks.map((check,i)=><li key={i}>{check.label}: 요청 {check.expected}개 · 결과 {check.actual}개 · 확인 완료</li>)}</ul>
+                  <ul className="workspace-issues">{proposal.consultationAudit.inventory.map(item=><li key={`${item.type}:${item.name}`}>{item.label} · {item.name} {item.count}개</li>)}</ul>
+                  <ul className="workspace-issues">{proposal.consultationAudit.checks.map((check,i)=><li key={i}>{check.label}: 요청 {check.expected}개 · 결과 {check.actual}개 · 확인 완료</li>)}</ul>
                 </details>}
-                {!!proposal.validation.warnings.length && <details><summary>주의사항 {proposal.validation.warnings.length}개</summary><ul className="demo-issues">{proposal.validation.warnings.map(warning=><li key={warning}>{warning}</li>)}</ul></details>}
+                {!!proposal.validation.warnings.length && <details><summary>주의사항 {proposal.validation.warnings.length}개</summary><ul className="workspace-issues">{proposal.validation.warnings.map(warning=><li key={warning}>{warning}</li>)}</ul></details>}
               </div>)}
-              {!alternatives&&!!recommendations.proposals.length&&<div className="recommendation-actions"><button type="button" className="demo-outline" disabled={generating||busy} onClick={showOthers}>다른 추천 보기</button></div>}
-              {candidate && <><p className="demo-help">미리보기 중입니다. 적용하면 현재 배치가 자동 저장됩니다.</p><div className="recommendation-actions"><Button className="w-full" onClick={()=>{
+              {!alternatives&&!!recommendations.proposals.length&&<div className="recommendation-actions"><button type="button" className="workspace-outline" disabled={generating||busy} onClick={showOthers}>다른 추천 보기</button></div>}
+              {candidate && <><p className="workspace-help">미리보기 중입니다. 적용하면 현재 배치가 자동 저장됩니다.</p><div className="recommendation-actions"><Button className="w-full" onClick={()=>{
                 if(consultationReport?.options){
                   const audit=auditConsultationProposal(candidate,consultationReport.options,latestRoom.current);
                   if(!audit.valid){setCandidate(null);setRecommendations(null);setConsultationError(`조건 확인에 실패해 적용하지 않았어요. ${audit.issues.join(' ')}`);return;}
                 }
-                const next=copyDemoRoom(candidate);changeRoom(next);setAppliedPalette(getLayoutAppliedPreferredColorTone(next));setSelectedId(null);setNotice('선택한 추천안을 적용하고 자동 저장했습니다. 이어서 직접 편집할 수 있습니다.');}}>이 추천안 적용</Button><button className="demo-outline" onClick={()=>{setCandidate(null);setNotice('현재 편집 배치로 돌아왔습니다. 추천안을 다시 눌러 비교할 수 있습니다.');}}>현재 배치로 돌아가기</button></div></>}
+                const next=copyRoom(candidate);changeRoom(next);setAppliedPalette(getLayoutAppliedPreferredColorTone(next));setSelectedId(null);setNotice('선택한 추천안을 적용하고 자동 저장했습니다. 이어서 직접 편집할 수 있습니다.');}}>이 추천안 적용</Button><button className="workspace-outline" onClick={()=>{setCandidate(null);setNotice('현재 편집 배치로 돌아왔습니다. 추천안을 다시 눌러 비교할 수 있습니다.');}}>현재 배치로 돌아가기</button></div></>}
             </section>}
 
         </div>
       </aside>}
-      <section ref={stage} className="demo-stage" aria-label="3D 배치 작업 영역">
-        <div className="demo-stage-heading"><div><h1>{room.name}</h1><p>{room.width.toFixed(1)} m × {room.depth.toFixed(1)} m · 가구 {displayedRoom.furniture.length}개</p></div><div className="demo-stage-actions"><label className="demo-interior"><input type="checkbox" checked={interior} onChange={event => setInterior(event.target.checked)} />벽 투명하게</label>
-          <button type="button" className="demo-history-button" aria-label="실행 취소" title="실행 취소 (⌘/Ctrl+Z)" disabled={historyLocked || !history.past.length} onClick={() => stepHistory('undo')}><FiCornerUpLeft aria-hidden="true" /></button>
-          <button type="button" className="demo-history-button" aria-label="다시 실행" title="다시 실행 (⌘/Ctrl+Shift+Z)" disabled={historyLocked || !history.future.length} onClick={() => stepHistory('redo')}><FiCornerUpRight aria-hidden="true" /></button></div></div>
-        <div className="demo-stage-state"><span>{candidate ? '추천 미리보기 · 미적용' : '직접 편집'}</span><span>{source}</span></div>
-        <div className="demo-viewer" tabIndex={0} aria-label="가구 직접 이동: 선택 후 방향키 또는 드래그" onKeyDown={event => {
+      <section ref={stage} className="workspace-stage" aria-label="3D 배치 작업 영역">
+        <div className="workspace-stage-heading"><div><h1>{room.name}</h1><p>{room.width.toFixed(1)} m × {room.depth.toFixed(1)} m · 가구 {displayedRoom.furniture.length}개</p></div><div className="workspace-stage-actions"><label className="workspace-interior"><input type="checkbox" checked={interior} onChange={event => setInterior(event.target.checked)} />벽 투명하게</label>
+          <button type="button" className="workspace-history-button" aria-label="실행 취소" title="실행 취소 (⌘/Ctrl+Z)" disabled={historyLocked || !history.past.length} onClick={() => stepHistory('undo')}><FiCornerUpLeft aria-hidden="true" /></button>
+          <button type="button" className="workspace-history-button" aria-label="다시 실행" title="다시 실행 (⌘/Ctrl+Shift+Z)" disabled={historyLocked || !history.future.length} onClick={() => stepHistory('redo')}><FiCornerUpRight aria-hidden="true" /></button></div></div>
+        <div className="workspace-stage-state"><span>{candidate ? '추천 미리보기 · 미적용' : '직접 편집'}</span><span>{source}</span></div>
+        <div className="workspace-viewer" tabIndex={0} aria-label="가구 직접 이동: 선택 후 방향키 또는 드래그" onKeyDown={event => {
           const direction=({ArrowLeft:{x:-.1,z:0},ArrowRight:{x:.1,z:0},ArrowUp:{x:0,z:-.1},ArrowDown:{x:0,z:.1}} as Record<string,Vector2D>)[event.key];
           if (busy || !direction || !editing || event.target!==event.currentTarget) return;
           event.preventDefault(); const position={x:editing.position.x+direction.x,z:editing.position.z+direction.z}; if(pending) pointPlacement(position);else move(editing.id,position);
-        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={beginMove} onEndMoveFurniture={endMove} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><DemoSceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={compact || candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
+        }}><RoomViewer key={`${room.id}-${cameraKey}`} room={displayedRoom} furniture={displayedRoom.furniture} selectedFurnitureId={candidate ? null : selectedId} onSelectFurniture={id => { if (!candidate && !pending) { setSelectedId(id); if (id) setPanelOpen(false); } }} onMoveFurniture={move} onBeginMoveFurniture={beginMove} onEndMoveFurniture={endMove} onRotateFurniture={rotate} fadeOccludingWalls={interior} alignCameraToEntrance showEditingHelpers={!candidate && !pending} selectOnClick directDrag preferredColorTone={candidate ? getLayoutAppliedPreferredColorTone(candidate) : appliedPalette}><SceneTools room={displayedRoom} pending={pending} selectedId={selectedId} all={showAllClearance} toolbar={compact || candidate || draggingProduct ? undefined : editToolbar} onPoint={pointPlacement} onDrop={commitPlacement} /></RoomViewer></div>
         {compact && !candidate && !panelOpen && editToolbar}
-        <div className="demo-clearance-controls"><label><input type="checkbox" checked={showAllClearance} onChange={event => setShowAllClearance(event.target.checked)} />가구 사용 여유 공간 전체 표시</label><span><i className="demo-blue" />여유 확보 <i className="demo-orange" />접근 주의 <i className="demo-red" />충돌·개폐 침범</span></div>
-        <p className="demo-clearance-note">파랑: 침범 없음 · 주황: 권장 접근 공간 침범 · 빨강: 본체 충돌·경계 이탈 또는 개폐 공간 침범. 옷장은 가로의 ½, 서랍장은 기존 전면 여유 값으로 근사합니다. 문은 문 폭을 반지름으로 안쪽 90° 열림을 가정합니다. 상품별 개폐 방식·경첩·서랍 인출량은 미확인입니다.</p>
+        <div className="workspace-clearance-controls"><label><input type="checkbox" checked={showAllClearance} onChange={event => setShowAllClearance(event.target.checked)} />가구 사용 여유 공간 전체 표시</label><span><i className="workspace-blue" />여유 확보 <i className="workspace-orange" />접근 주의 <i className="workspace-red" />충돌·개폐 침범</span></div>
+        <p className="workspace-clearance-note">파랑: 침범 없음 · 주황: 권장 접근 공간 침범 · 빨강: 본체 충돌·경계 이탈 또는 개폐 공간 침범. 옷장은 가로의 ½, 서랍장은 기존 전면 여유 값으로 근사합니다. 문은 문 폭을 반지름으로 안쪽 90° 열림을 가정합니다. 상품별 개폐 방식·경첩·서랍 인출량은 미확인입니다.</p>
 
-        <div className="demo-viewer-footer"><span>{candidate ? '추천 메뉴에서 미리보기를 적용하거나 현재 배치로 돌아갈 수 있습니다.' : usesTouch() ? '가구를 한 번 누른 뒤 끌면 이동 · 화면을 밀면 회전 · 두 손가락으로 확대' : '가구를 드래그해 이동 · 배경을 드래그해 둘러보기'}</span><button className="demo-outline" onClick={() => setCameraKey(key => key + 1)}>중앙 보기</button></div>
-        {saveWarning && <p className="demo-save-error">{saveWarning}</p>}
-        {saveError && <p className="demo-save-error" role="alert">{saveError}</p>}
-        <p className="demo-notice" role="status" aria-live="polite">{notice}</p>
+        <div className="workspace-viewer-footer"><span>{candidate ? '추천 메뉴에서 미리보기를 적용하거나 현재 배치로 돌아갈 수 있습니다.' : usesTouch() ? '가구를 한 번 누른 뒤 끌면 이동 · 화면을 밀면 회전 · 두 손가락으로 확대' : '가구를 드래그해 이동 · 배경을 드래그해 둘러보기'}</span><button className="workspace-outline" onClick={() => setCameraKey(key => key + 1)}>중앙 보기</button></div>
+        {saveWarning && <p className="workspace-save-error">{saveWarning}</p>}
+        {saveError && <p className="workspace-save-error" role="alert">{saveError}</p>}
+        <p className="workspace-notice" role="status" aria-live="polite">{notice}</p>
       </section>
     </div>
     {dialogs}
@@ -484,15 +484,15 @@ function DimensionControl({ label, displayLabel = label, value, base, disabled =
     setDraft(null); setError('');
     onSet(next / 1000);
   }
-  return <div className="demo-dimension"><span>{displayLabel}</span>
+  return <div className="workspace-dimension"><span>{displayLabel}</span>
     <button aria-label={`${label} 줄이기`} disabled={disabled || mm <= min} onClick={() => { setError(''); onChange(-.05); }}>−</button>
-    <span className="demo-dimension-value"><input ref={input} aria-label={label} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} inputMode="numeric" value={draft ?? mm} disabled={disabled} onFocus={event => { setDraft(String(mm)); event.target.select(); }} onChange={event => { setDraft(event.target.value); setError(''); }} onBlur={commit} onKeyDown={event => {
+    <span className="workspace-dimension-value"><input ref={input} aria-label={label} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} inputMode="numeric" value={draft ?? mm} disabled={disabled} onFocus={event => { setDraft(String(mm)); event.target.select(); }} onChange={event => { setDraft(event.target.value); setError(''); }} onBlur={commit} onKeyDown={event => {
       event.stopPropagation();
       if (event.key === 'Enter') { event.preventDefault(); input.current?.blur(); }
       if (event.key === 'Escape') { event.preventDefault(); setDraft(null); setError(''); }
     }} /><span>mm</span></span>
     <button aria-label={`${label} 늘리기`} disabled={disabled || mm >= max} onClick={() => { setError(''); onChange(.05); }}>+</button>
-    {error && <span id={errorId} className="demo-dimension-error" role="alert">{error}</span>}
+    {error && <span id={errorId} className="workspace-dimension-error" role="alert">{error}</span>}
   </div>;
 }
 

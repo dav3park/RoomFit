@@ -34,7 +34,7 @@ export interface Size3D {
 }
 
 export interface Furniture {
-  /** Local catalog variant scaling, persisted with workspace drafts. */
+  /** Scale of the model after a resize by hand. Saved layouts hold this name, so it stays. */
   demoVisualScale?: [number, number, number];
   /** Original size retained for local correction limits across autosave/reload. */
   resizeBaseDimensions?: Size3D;

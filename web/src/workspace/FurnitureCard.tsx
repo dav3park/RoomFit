@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import CatalogProductPreview from '../components/furniture/variants/CatalogProductPreview';
 import { getProductionFurnitureVariantRenderResources } from '../components/furniture/variants/furnitureVariantRouting';
 import { usesTouch } from '../config/touchInput';
-import type { DemoProduct } from './workspaceDemoState';
+import type { FurnitureProduct } from './furnitureEditing';
 
 const { registry, materialPresets } = getProductionFurnitureVariantRenderResources();
 
-export default function DemoFurnitureCard({ product, disabled, onAdd, onDragStart, onDragEnd }: { product: DemoProduct; disabled: boolean; onAdd: () => void; onDragStart: () => void; onDragEnd: () => void }) {
+export default function FurnitureCard({ product, disabled, onAdd, onDragStart, onDragEnd }: { product: FurnitureProduct; disabled: boolean; onAdd: () => void; onDragStart: () => void; onDragEnd: () => void }) {
   const card = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -21,7 +21,7 @@ export default function DemoFurnitureCard({ product, disabled, onAdd, onDragStar
     return () => observer.disconnect();
   }, []);
 
-  return <article ref={card} className="demo-product" draggable={!disabled && !rotating && !usesTouch()}
+  return <article ref={card} className="workspace-product" draggable={!disabled && !rotating && !usesTouch()}
     onDragStart={event => {
       const preview = card.current?.querySelector('canvas');
       if (!preview) { event.preventDefault(); return; }
@@ -48,11 +48,11 @@ export default function DemoFurnitureCard({ product, disabled, onAdd, onDragStar
       if (!disabled && ['Enter', ' '].includes(event.key)) { event.preventDefault(); onAdd(); }
     }}>
 
-    <div className="demo-product-preview">
+    <div className="workspace-product-preview">
       {visible ? <CatalogProductPreview variantId={product.variantId} registry={registry} materialPresets={materialPresets} interactive allowOrbit={rotating} transparentBackground label={product.label} /> : <span>3D 미리보기</span>}
     </div>
-    <button className="demo-preview-rotate" aria-label={`${product.label} 미리보기 회전 모드`} aria-pressed={rotating} title="미리보기 회전 모드" onClick={event => { event.stopPropagation(); setRotating(value => !value); }}><FiRotateCw /></button>
-    <button className="demo-product-info" disabled={disabled} aria-label={`${product.label} 배치 선택`} title={usesTouch() ? '눌러서 방에 배치' : '이미지나 상품명을 작업 공간으로 끌어 배치'} onClick={event => { event.stopPropagation(); if (!disabled) onAdd(); }}>
+    <button className="workspace-preview-rotate" aria-label={`${product.label} 미리보기 회전 모드`} aria-pressed={rotating} title="미리보기 회전 모드" onClick={event => { event.stopPropagation(); setRotating(value => !value); }}><FiRotateCw /></button>
+    <button className="workspace-product-info" disabled={disabled} aria-label={`${product.label} 배치 선택`} title={usesTouch() ? '눌러서 방에 배치' : '이미지나 상품명을 작업 공간으로 끌어 배치'} onClick={event => { event.stopPropagation(); if (!disabled) onAdd(); }}>
       <strong>{product.label}</strong>
       <span>W{Math.round(product.dimensions.width * 1000)} D{Math.round(product.dimensions.depth * 1000)} H{Math.round(product.dimensions.height * 1000)}</span>
     </button>

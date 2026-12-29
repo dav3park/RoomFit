@@ -1,10 +1,11 @@
 import {describe,expect,it} from 'vitest';
-import {DEMO_ROOMS,copyDemoRoom} from '../pages/workspaceDemoState';
+import {copyRoom} from '../workspace/furnitureEditing';
+import {SAMPLE_ROOMS} from '../workspace/sampleRooms';
 import {generateRecommendations,type RecommendationOptions,type RecommendationStyle} from './engine';
 import {recentProductIds,rememberShown} from './recentProducts';
 import {validateRecommendationLayout} from './layoutValidation';
 
-const room=copyDemoRoom(DEMO_ROOMS[0]);
+const room=copyRoom(SAMPLE_ROOMS[0]);
 const options=(style:RecommendationStyle,extra:Partial<RecommendationOptions>={}):RecommendationOptions=>({purpose:'휴식',style,palette:'auto',mode:'new',keepTypes:false,keepSizes:false,...extra});
 const products=(proposal:{room:typeof room})=>proposal.room.furniture.map(item=>item.productId!);
 /** How much of each first proposal was already on screen in the run before it. */

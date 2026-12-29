@@ -8,12 +8,12 @@ import { MAX_ACTIVE_FURNITURE } from '../config/furnitureAdditionPolicy';
 import { getFurnitureSelectionBlockReason } from '../config/furnitureSelectionPolicy';
 import { loadManagedFurnitureLayout } from '../config/layoutEditingWorkflow';
 import { WorkspaceSync, type WorkspaceConflict, type WorkspaceSaveState } from '../config/workspaceSync';
-import ConfirmIssuesDialog from './ConfirmIssuesDialog';
-import { buildDemoValidationReport } from './demoValidation';
-import WorkspaceConflictDialog from './WorkspaceConflictDialog';
-import WorkspaceEditor from './WorkspaceEditor';
-import { useWorkspaceEditor } from './workspaceEditorContext';
-import type { DemoProduct } from './workspaceDemoState';
+import ConfirmIssuesDialog from '../workspace/ConfirmIssuesDialog';
+import { buildValidationReport } from '../workspace/validationReport';
+import WorkspaceConflictDialog from '../workspace/WorkspaceConflictDialog';
+import WorkspaceEditor from '../workspace/WorkspaceEditor';
+import { useWorkspaceEditor } from '../workspace/workspaceEditorContext';
+import type { FurnitureProduct } from '../workspace/furnitureEditing';
 import type { RoomLayout } from '../types';
 
 const saveLabels: Record<WorkspaceSaveState, string> = {
@@ -32,7 +32,7 @@ const messages = {
   added: '지정한 위치에 가구를 추가했습니다.',
 };
 
-function additionBlockReason(room: RoomLayout, product: DemoProduct): string | null {
+function additionBlockReason(room: RoomLayout, product: FurnitureProduct): string | null {
   return getFurnitureSelectionBlockReason(product.variantId === 'bed-loft-desk' ? product.variantId : product.furnitureType, [], room)
     ?? (room.furniture.filter(item => item.status !== 'deleted').length >= MAX_ACTIVE_FURNITURE ? `가구는 최대 ${MAX_ACTIVE_FURNITURE}개까지 배치할 수 있습니다.` : null);
 }
@@ -92,7 +92,7 @@ export default function Workspace() {
     setConflict(null);
     if (next && choice === 'server') { setRoom(next); setOpened(value => value + 1); }
   }
-  if (!room) return <main className="workspace-demo"><header className="demo-header"><a href="/" className="demo-logo">ROOMFIT</a></header><div className="p-8" role={error ? 'alert' : 'status'}>{error || '선택한 공간을 불러오는 중…'}{error && <button className="demo-outline" onClick={() => { setError(''); setRetry(value => value + 1); }}>다시 시도</button>}</div></main>;
+  if (!room) return <main className="workspace"><header className="workspace-header"><a href="/" className="workspace-logo">ROOMFIT</a></header><div className="p-8" role={error ? 'alert' : 'status'}>{error || '선택한 공간을 불러오는 중…'}{error && <button className="workspace-outline" onClick={() => { setError(''); setRetry(value => value + 1); }}>다시 시도</button>}</div></main>;
   return <><SelectedRoomEditor key={`${room.id}:${opened}`} room={room} saveState={saveState} onSave={save}
     onNext={async next => {
       save(next);
@@ -130,8 +130,8 @@ function StepButtons({saveState, onNext, onChooseRoom, onIssues}: {saveState: Wo
     else void editor.leave(onNext);
   }
   return <>
-    <span className="demo-save-status" data-state={saveState} role="status">{saveLabels[saveState]}</span>
-    <button className="demo-outline" disabled={editor.busy} onClick={() => void editor.leave(onChooseRoom)}>이전 단계</button>
+    <span className="workspace-save-status" data-state={saveState} role="status">{saveLabels[saveState]}</span>
+    <button className="workspace-outline" disabled={editor.busy} onClick={() => void editor.leave(onChooseRoom)}>이전 단계</button>
     <Button disabled={editor.busy || editor.recommending || editor.previewing} onClick={goNext}>다음 단계</Button>
   </>;
 }
@@ -150,17 +150,17 @@ function SelectedRoom({onChooseRoom}: {onChooseRoom: Leave}) {
   const openingsButton = useRef<HTMLButtonElement>(null);
   function closeOpenings() { setEditingOpenings(false); requestAnimationFrame(() => openingsButton.current?.focus()); }
   function saveOpenings(next: RoomLayout) {
-    const moreProblems = buildDemoValidationReport(next).errors > editor.report.errors;
+    const moreProblems = buildValidationReport(next).errors > editor.report.errors;
     editor.change(next); closeOpenings();
     if (editor.compact) editor.hidePanel(); // It covers the room that just changed.
     editor.notify(moreProblems ? '문·창문을 바꿨습니다. 바뀐 자리와 맞지 않는 가구가 있어요. 검증 · 결과 메뉴에서 확인해 주세요.' : '문·창문을 바꿨습니다.');
   }
   return <>
-    <h3>{room.name}</h3><button className="demo-outline" disabled={editor.busy} onClick={() => void editor.leave(onChooseRoom)}>다른 공간 선택</button>
-    <section className="demo-section">
+    <h3>{room.name}</h3><button className="workspace-outline" disabled={editor.busy} onClick={() => void editor.leave(onChooseRoom)}>다른 공간 선택</button>
+    <section className="workspace-section">
       <h3>문 · 창문</h3>
-      <p className="demo-help">문 {room.doors.length}개 · 창문 {room.windows.length}개. 실제 방과 다르면 옮기거나 더하고 지울 수 있어요.</p>
-      <button ref={openingsButton} type="button" className="demo-outline"
+      <p className="workspace-help">문 {room.doors.length}개 · 창문 {room.windows.length}개. 실제 방과 다르면 옮기거나 더하고 지울 수 있어요.</p>
+      <button ref={openingsButton} type="button" className="workspace-outline"
         disabled={editor.busy || editor.recommending || editor.previewing || editor.placing || !room.walls.length}
         onClick={() => setEditingOpenings(true)}>문·창문 수정</button>
     </section>
@@ -171,10 +171,10 @@ function SelectedRoom({onChooseRoom}: {onChooseRoom: Leave}) {
 
 function SaveStatus({saveState}: {saveState: WorkspaceSaveState}) {
   const editor = useWorkspaceEditor();
-  return <section className="demo-inspector-section">
+  return <section className="workspace-inspector-section">
     <h2>자동 저장</h2>
-    <p className="demo-save-state">{editor.saveError ? '자동 저장 실패' : saveLabels[saveState]}</p>
-    <p className="demo-help">{saveHelp[saveState]} 상단 다음 단계에서 최종 배치를 확인할 수 있습니다.</p>
-    <button className="demo-outline" onClick={() => { editor.openTool('furniture'); editor.notify('가구 탐색 메뉴에서 배치를 계속 편집할 수 있습니다.'); }}>가구 편집으로 돌아가기</button>
+    <p className="workspace-save-state">{editor.saveError ? '자동 저장 실패' : saveLabels[saveState]}</p>
+    <p className="workspace-help">{saveHelp[saveState]} 상단 다음 단계에서 최종 배치를 확인할 수 있습니다.</p>
+    <button className="workspace-outline" onClick={() => { editor.openTool('furniture'); editor.notify('가구 탐색 메뉴에서 배치를 계속 편집할 수 있습니다.'); }}>가구 편집으로 돌아가기</button>
   </section>;
 }

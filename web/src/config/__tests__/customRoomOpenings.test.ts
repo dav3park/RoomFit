@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "../../api/client";
 import { createRectangularWalls, getRoomById, toRoomUploadRequest } from "../../api/rooms";
-import { demoDoorSwing } from "../../pages/demoPlacement";
+import { doorSwing } from "../../workspace/placementRules";
 import { createCustomRoom } from "../customRoom";
 import { dragOpening, placeOpenings, type OpeningForm } from "../wallOpenings";
 
@@ -37,7 +37,7 @@ describe("doors and windows of a hand-made room", () => {
     expect(placed.position.z).toBeCloseTo(z);
     expect(placed).toMatchObject({ wallId: wall, dimensions: { width: 0.8, height: 2.1 } });
     // The checks assume it opens into the room.
-    for (const point of demoDoorSwing(layout, placed)) {
+    for (const point of doorSwing(layout, placed)) {
       expect(Math.abs(point.x)).toBeLessThanOrEqual(2 + 1e-9);
       expect(Math.abs(point.z)).toBeLessThanOrEqual(1.5 + 1e-9);
     }

@@ -4,8 +4,8 @@ import {apiClient} from '../api/client';
 import {getRecentUploadedRooms} from '../api/rooms';
 import type {RoomLayout} from '../types';
 import {isFixtureFurniture,isImmovableFixture} from '../config/fixtureType';
-import {demoOverlapHighlights} from '../pages/demoPlacement';
-import {buildDemoValidationReport} from '../pages/demoValidation';
+import {overlapHighlights} from '../workspace/placementRules';
+import {buildValidationReport} from '../workspace/validationReport';
 import {generateRecommendations} from './engine';
 import {validateRecommendationLayout} from './layoutValidation';
 let room:RoomLayout;
@@ -16,8 +16,8 @@ beforeAll(async()=>{
 it('treats existing scanned fixtures as fixed room context without repair warnings',()=>{
  const baseline={...room,furniture:room.furniture.filter(isFixtureFurniture)};
  expect(validateRecommendationLayout(baseline).valid).toBe(true);
- expect(buildDemoValidationReport(baseline).items).toHaveLength(0);
- const state=demoOverlapHighlights(baseline);
+ expect(buildValidationReport(baseline).items).toHaveLength(0);
+ const state=overlapHighlights(baseline);
  for(const item of baseline.furniture.filter(isImmovableFixture)){
   expect(state.status.get(item.id)).toBe('clear');expect(state.reasons.get(item.id)).toBeUndefined();expect(state.clearance.has(item.id)).toBe(false);
  }
@@ -30,7 +30,7 @@ it.each(['minimal','natural','modern','classic','midcentury'] as const)('preserv
  expect(result.proposals.length,JSON.stringify(result.messages)).toBeGreaterThan(0);
  for(const p of result.proposals){
   for(const f of input.furniture.filter(isFixtureFurniture))expect(p.room.furniture.find(n=>n.id===f.id)).toEqual(f);
-  expect(validateRecommendationLayout(p.room).valid).toBe(true);expect(buildDemoValidationReport(p.room).errors).toBe(0);
+  expect(validateRecommendationLayout(p.room).valid).toBe(true);expect(buildValidationReport(p.room).errors).toBe(0);
  }
  }
  expect(input).toEqual(original);
@@ -39,7 +39,7 @@ it('still reports new movable furniture colliding with a fixture, on the movable
  const base=room.furniture.find(f=>f.sourceType==='base_cabinet')!;
  const desk={...room.furniture.find(f=>f.sourceType==='desk')!,position:{...base.position},dimensions:{width:.5,depth:.5,height:.7},rotationY:base.rotationY};
  const input={...room,furniture:[base,desk]};
- const state=demoOverlapHighlights(input);
+ const state=overlapHighlights(input);
  expect(state.status.get(base.id)).toBe('clear');expect(state.status.get(desk.id)).toBe('blocked');
  expect(state.findings.some(f=>f.type==='BODY_COLLISION'&&f.furnitureId===desk.id&&f.otherFurnitureId===base.id)).toBe(true);
  expect(validateRecommendationLayout(input).valid).toBe(false);

@@ -3,8 +3,8 @@ import {generateRecommendations,type RecommendationOptions} from './engine';
 import {validateRecommendationLayout,furnitureType} from './layoutValidation';
 import {auditConsultationProposal} from './consultationAudit';
 import catalog from '../data/furniture/catalog.json';
-import {DEMO_ROOMS} from '../pages/workspaceDemoState';
-const room=structuredClone(DEMO_ROOMS.find(room=>room.width>5)!);
+import {SAMPLE_ROOMS} from '../workspace/sampleRooms';
+const room=structuredClone(SAMPLE_ROOMS.find(room=>room.width>5)!);
 const options:RecommendationOptions={purpose:'업무 / 공부',style:'natural',palette:'beige',mode:'new',keepTypes:false,keepSizes:false,seed:14,
  constraints:{counts:{desk:1,bookshelf:1,plant:2},excludedTypes:['wardrobe'],keepIds:[],strictStyle:false}};
 describe('consultation engine constraints',()=>{

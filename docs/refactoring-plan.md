@@ -61,7 +61,7 @@
 | 앱과 웹도 각각 위치를 보정한다 | `clampFootprintCenter()`, `rooms.ts`의 `toFurniture()` | 서버만 고치면 원본이 보존되지 않는다 |
 | (해결, PR 3-1) 작업실 편집본과 "확정"을 서버에 저장한다. 방 목록 썸네일은 아직 브라우저에만 있다 | `workspaceSync.ts`, `WorkspaceDraftService` | 로그인 전에는 같은 UUID를 쓰는 기기끼리만 이어서 쓸 수 있다 |
 | 작업실 추천은 서버가 아니라 브라우저에서 계산한다 | `web/src/recommendation/engine.ts` (Web Worker) | 예산·조화 조건을 `AgentContext`에만 넣으면 적용되지 않는다 |
-| 추천 seed는 이미 매번 바뀐다. 중복은 상품 부족 영향이 크다 | `WorkspaceDemo.tsx`, `furniture-catalog.json` | 미드센추리 침대·소파가 각각 1종이다 |
+| 추천 seed는 이미 매번 바뀐다. 중복은 상품 부족 영향이 크다 | `WorkspaceEditor.tsx`, `furniture-catalog.json` | 미드센추리 침대·소파가 각각 1종이다 |
 | 카탈로그 193종의 가격이 모두 없다 | `furniture-catalog.json` | 가격 UI보다 데이터가 먼저다 |
 | (해결, PR 2-2) 직접 만든 방에 문·창을 넣고, 이미 있는 방(스캔 포함)의 문·창은 작업실에서 고칠 수 있다 | `OpeningsEditor.tsx`, `wallOpenings.ts` | 고친 문·창은 작업실 저장본에만 있다. 서버의 방 원본은 스캔한 그대로다 |
 | UUID가 URL에 실리고 페어링 코드가 만료되지 않는다 | `BackendConfig.webHandoffURL()`, `ClientPairingCodeService` | 공개 전에 바꿔야 한다 |
@@ -146,7 +146,7 @@
 - [x] `/preference`, `/reference-image`, `/recommendation`, `/editor`에서 남길 기능을 정하고 작업실로 이전. 스타일·색상·가구 선택과 추천·편집은 작업실에 이미 있어 옮길 것이 없었다. 자연어 피드백은 팀 결정대로 뺐다.
 - [x] 위 라우트와 `EditorPlaceholder`, `ManageFurniture`, 관련 세션 코드 제거. 기존 주소는 `/workspace`로 연결
 - [ ] 예전 편집 화면에서 확정하지 않은 배치를 여는 코드(`layoutEditingWorkflow.ts`)와 웹이 더 이상 부르지 않는 백엔드 추천·피드백 API 제거. 배포 후 충분히 지난 뒤 진행
-- [ ] `WorkspaceDemo`를 데모와 실제 작업실로 분리하고 이름 정리
+- [x] `WorkspaceDemo`를 데모와 실제 작업실로 분리하고 이름 정리. 공통 편집기와 배치 규칙은 `web/src/workspace/`에 있고, `Workspace`(실제)와 `WorkspaceDemo`(샘플)는 저장·버튼처럼 서로 다른 부분만 갖는다
 - [ ] 카탈로그 생성 스크립트의 기본 경로 `../RoomFit-Backend`를 `../backend`로 수정
 
 ### PR 1-2. 디자인 기준과 시안

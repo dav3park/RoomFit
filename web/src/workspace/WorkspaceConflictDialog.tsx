@@ -19,11 +19,11 @@ export default function WorkspaceConflictDialog({conflict,onChoose}:{conflict:Wo
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
   }
   const local=visible(conflict.local),server=visible(conflict.server.layout),time=savedAt(conflict.server.updatedAt);
-  return <div className="demo-confirm-backdrop">
-    <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="workspace-conflict-title" aria-describedby="workspace-conflict-description" className="demo-confirm-dialog" onKeyDown={keyDown}>
+  return <div className="workspace-confirm-backdrop">
+    <section ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="workspace-conflict-title" aria-describedby="workspace-conflict-description" className="workspace-confirm-dialog" onKeyDown={keyDown}>
       <h2 id="workspace-conflict-title">다른 곳에서 먼저 저장한 배치가 있어요</h2>
-      <p id="workspace-conflict-description" className="demo-confirm-description">계속 편집할 배치를 골라 주세요. 고르지 않은 배치는 사라집니다.</p>
-      <div className="demo-conflict-choices">
+      <p id="workspace-conflict-description" className="workspace-confirm-description">계속 편집할 배치를 골라 주세요. 고르지 않은 배치는 사라집니다.</p>
+      <div className="workspace-conflict-choices">
         <button type="button" onClick={()=>onChoose('local')}>
           <RecommendationThumbnail room={local} /><strong>이 화면의 배치</strong><span>가구 {local.furniture.length}개 · 아직 저장되지 않음</span>
         </button>

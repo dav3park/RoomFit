@@ -7,7 +7,7 @@ import { normalizeCanonicalFurnitureType } from '../config/canonicalFurnitureTyp
 import { clearanceZonesWorld } from '../geometry/clearance';
 import { obbOverlap, worldCorners } from '../geometry/obb';
 import { windowCenterY } from '../components/room/openingLayout';
-import { demoDoorSwing, demoFloorContains, demoOverlapHighlights, demoPlacementReason, demoZoneIsOpening, crossesRoomWall } from '../pages/demoPlacement';
+import { doorSwing, isOnRoomFloor, overlapHighlights, placementReason, zoneIsOpening, crossesRoomWall } from '../workspace/placementRules';
 
 export const MIN_PASSAGE_WIDTH = .6;
 export interface PreparedFurniture { item: Furniture; body: Vector2D[]; openings: Vector2D[][]; type: string }
@@ -25,7 +25,7 @@ export function prepareFurniture(item: Furniture): PreparedFurniture {
   const type = furnitureType(item);
   const geometry = {...item, sourceType: type, rotationY: -item.rotationY};
   return {item, type, body: worldCorners(item.position, calculateRotatedFootprint(item.dimensions, -item.rotationY, resolveFurnitureLocalFootprint(item))),
-    openings: clearanceZonesWorld(geometry).filter(zone => demoZoneIsOpening(geometry, zone.side)).map(zone => zone.corners)};
+    openings: clearanceZonesWorld(geometry).filter(zone => zoneIsOpening(geometry, zone.side)).map(zone => zone.corners)};
 }
 function supported(a: PreparedFurniture, b: PreparedFurniture) {
   if ((a.type === 'monitor' && b.type === 'desk') || (a.type === 'tv' && b.type === 'media_console')) {
@@ -41,7 +41,7 @@ function supported(a: PreparedFurniture, b: PreparedFurniture) {
   return false;
 }
 export function createPlacementCheck(room: RoomLayout, installationScope?: readonly Furniture[]) {
-  const swings=room.doors.map(door=>demoDoorSwing(room,door)).filter(points=>points.length>2);
+  const swings=room.doors.map(door=>doorSwing(room,door)).filter(points=>points.length>2);
   return (entry: PreparedFurniture, placed: readonly PreparedFurniture[]): boolean => {
     const item=entry.item,fixed=isFixtureFurniture(item);
     const installations=resolveFurnitureInstallations(room,installationScope??[...placed.map(other=>other.item),item]);
@@ -52,10 +52,10 @@ export function createPlacementCheck(room: RoomLayout, installationScope?: reado
     if(!fixed){
       if(entry.type==='curtain_blind'){
         if(!windowFurnitureInsideRoom(room,item))return false;
-      }else if (demoPlacementReason(room,item)||!isFurnitureInsideRoom(room,item.dimensions,item.position,-item.rotationY,resolveFurnitureLocalFootprint(item))) return false;
+      }else if (placementReason(room,item)||!isFurnitureInsideRoom(room,item.dimensions,item.position,-item.rotationY,resolveFurnitureLocalFootprint(item))) return false;
       if (blockedWindows(room, entry, installationScope?installationScope.filter(other=>other.id!==item.id).map(prepareFurniture):placed).length) return false;
       if (entry.type!=='rug' && swings.some(swing=>obbOverlap(swing,entry.body))) return false;
-      if (placementPolicy(item).installation!=='WALL'&&entry.openings.some(zone=>zone.some(point=>!demoFloorContains(room,point))
+      if (placementPolicy(item).installation!=='WALL'&&entry.openings.some(zone=>zone.some(point=>!isOnRoomFloor(room,point))
         ||crossesRoomWall(room,zone)||swings.some(swing=>obbOverlap(swing,zone)))) return false;
     }
     for(const other of placed) {
@@ -100,7 +100,7 @@ export function doorFrame(room: RoomLayout, door: Opening) {
   let dz=wall ? wall.end.z-wall.start.z : -Math.sin(door.rotationY);
   const length=Math.hypot(dx,dz)||1; dx/=length; dz/=length;
   let inward={x:-dz,z:dx};
-  if(!demoFloorContains(room,{x:door.position.x+inward.x*.4,z:door.position.z+inward.z*.4})) inward={x:-inward.x,z:-inward.z};
+  if(!isOnRoomFloor(room,{x:door.position.x+inward.x*.4,z:door.position.z+inward.z*.4})) inward={x:-inward.x,z:-inward.z};
   return {along:{x:dx,z:dz},inward};
 }
 function pointSegmentDistance(p: Vector2D,a: Vector2D,b: Vector2D) {
@@ -181,7 +181,7 @@ function doorCells(room: RoomLayout,grid: CirculationGrid,cache: GridCache,door:
   let cells=cache.doors.get(door);
   if(cells) return cells;
   const {along,inward}=doorFrame(room,door),personRadius=MIN_PASSAGE_WIDTH/2,direct:[number,number][]=[],swept:[number,number][]=[];
-  const start={x:door.position.x+inward.x*personRadius,z:door.position.z+inward.z*personRadius},startInside=demoFloorContains(room,start);
+  const start={x:door.position.x+inward.x*personRadius,z:door.position.z+inward.z*personRadius},startInside=isOnRoomFloor(room,start);
   const directLateral=Math.max(grid.step/2,door.dimensions.width/2-personRadius);
   for(const id of cache.floorIds) {
     const p=grid.points[id],dx=p.x-door.position.x,dz=p.z-door.position.z;
@@ -210,7 +210,7 @@ export function createCirculationGrid(room: RoomLayout, requestedStep?:number): 
   const points=Array.from({length:floor.length},(_,id)=>({x:-room.width/2+(id%cols+.5)*step,z:-room.depth/2+(Math.floor(id/cols)+.5)*step}));
   for(let id=0;id<floor.length;id++) {
     const p=points[id];
-    if(demoFloorContains(room,p)&&directions.every(d=>demoFloorContains(room,{x:p.x+d.x,z:p.z+d.z}))
+    if(isOnRoomFloor(room,p)&&directions.every(d=>isOnRoomFloor(room,{x:p.x+d.x,z:p.z+d.z}))
       &&room.walls.every(wall=>pointSegmentDistance(p,wall.start,wall.end)>=radius)) floor[id]=1;
   }
   return {step,radius,cols,rows,points,floor};
@@ -303,14 +303,14 @@ export function validateRecommendationLayout(room: RoomLayout, grid?: Circulatio
     if(!check(entry,placed)) reasons.push(`${item.name}: 본체 충돌·경계·문 또는 수납 개폐 공간을 확인해 주세요.`);
     placed.push(entry);
   }
-  const highlights=demoOverlapHighlights(room);
+  const highlights=overlapHighlights(room);
   const fixtureIds=new Set(room.furniture.filter(isFixtureFurniture).map(item=>item.id));
   if(highlights.findings.some(finding=>finding.type==='DOOR_CLEARANCE'&&!fixtureIds.has(finding.furnitureId))) reasons.push('문이 열리는 공간을 가구가 막고 있습니다.');
   const circulation=validateCirculation(room,grid);
   const already=circulation.reasons.filter(reason=>existing.has(reason)),added=circulation.reasons.filter(reason=>!existing.has(reason));
   const warnings=[...circulation.warnings,...already.map(reason=>`원래 설비·가전 배치 때문에 남는 문제 · ${reason}`)];
   if(room.windows.some(window=>window.sillHeight==null)) warnings.push('창턱 높이가 없는 창은 화면의 추정 높이를 사용했습니다. 창문 개폐 방식은 미확인입니다.');
-  if(room.doors.some(door=>demoDoorSwing(room,door).length<3)) warnings.push('문과 벽의 연결 정보가 부족해 일부 문 개폐 영역을 확인하지 못했습니다.');
+  if(room.doors.some(door=>doorSwing(room,door).length<3)) warnings.push('문과 벽의 연결 정보가 부족해 일부 문 개폐 영역을 확인하지 못했습니다.');
   if([...highlights.status.values()].includes('warning')) warnings.push('일부 권장 접근 공간은 주의가 필요합니다.');
   return {...circulation,valid:reasons.length===0&&added.length===0,reasons:[...reasons,...added],warnings};
 }

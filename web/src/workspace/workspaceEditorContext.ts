@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { RoomLayout } from '../types';
-import type { DemoValidationReport } from './demoValidation';
+import type { ValidationReport } from './validationReport';
 
 export type ToolId = 'room' | 'furniture' | 'ai' | 'consultation' | 'results';
 
@@ -8,7 +8,7 @@ export type ToolId = 'room' | 'furniture' | 'ai' | 'consultation' | 'results';
 export interface WorkspaceEditorHandle {
   room: RoomLayout;
   /** Problems of the layout on screen, which is a recommendation while one is previewed. */
-  report: DemoValidationReport;
+  report: ValidationReport;
   /** A step to another page is running. */
   busy: boolean;
   /** A recommendation is being made. */

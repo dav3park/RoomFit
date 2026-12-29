@@ -1,9 +1,9 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,it,expect,vi} from 'vitest';
 import ConfirmIssuesDialog from '../ConfirmIssuesDialog';
-import type {DemoValidationReport} from '../demoValidation';
+import type {ValidationReport} from '../validationReport';
 
-const report:DemoValidationReport={errors:1,warnings:2,items:[
+const report:ValidationReport={errors:1,warnings:2,items:[
   {key:'pair',kind:'collision',severity:'ERROR',furniture:[{id:'a',label:'침대'},{id:'b',label:'책장'}],messages:['두 가구의 본체가 겹칩니다.']},
   {key:'w1',kind:'access',severity:'WARNING',furniture:[{id:'c',label:'협탁'}],messages:['협탁 전면 접근 공간이 가려져 있습니다.']},
   {key:'w2',kind:'access',severity:'WARNING',furniture:[{id:'d',label:'의자'}],messages:['의자 전면 접근 공간이 가려져 있습니다.']},

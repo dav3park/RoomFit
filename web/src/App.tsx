@@ -17,12 +17,12 @@ export default function App() {
 }
 
 function AppRoutes() {
-  const isDemo = ["/workspace-demo", "/workspace", ...movedToWorkspace].includes(useLocation().pathname.replace(/\/+$/, ""));
+  const hasOwnHeader = ["/workspace-demo", "/workspace", ...movedToWorkspace].includes(useLocation().pathname.replace(/\/+$/, ""));
   return (
     <>
-      {!isDemo && <Navbar />}
+      {!hasOwnHeader && <Navbar />}
 
-      <div className={isDemo ? undefined : "pt-19"}>
+      <div className={hasOwnHeader ? undefined : "pt-19"}>
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/workspace-demo" element={<WorkspaceDemo />} />

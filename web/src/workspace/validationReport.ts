@@ -1,16 +1,16 @@
-import {demoOverlapHighlights} from './demoPlacement';
+import {overlapHighlights} from './placementRules';
 import type {RoomLayout} from '../types';
 
-export type DemoValidationKind='collision'|'boundary'|'opening'|'access';
-export interface DemoValidationItem {
+export type ValidationKind='collision'|'boundary'|'opening'|'access';
+export interface ValidationItem {
   key:string;
-  kind:DemoValidationKind;
+  kind:ValidationKind;
   severity:'ERROR'|'WARNING';
   furniture:{id:string;label:string}[];
   messages:string[];
 }
-export interface DemoValidationReport {
-  items:DemoValidationItem[];
+export interface ValidationReport {
+  items:ValidationItem[];
   errors:number;
   warnings:number;
 }
@@ -19,7 +19,7 @@ const sides={front:'전면',left:'왼쪽',right:'오른쪽'};
 const order={collision:0,boundary:1,opening:2,access:3};
 
 /** Reports the exact findings used by the 3D overlays, without per-furniture duplicate symptoms. */
-export function buildDemoValidationReport(room:RoomLayout,state=demoOverlapHighlights(room)):DemoValidationReport {
+export function buildValidationReport(room:RoomLayout,state=overlapHighlights(room)):ValidationReport {
   const active=room.furniture.filter(item=>item.status!=='deleted');
   const labels=new Map(active.map(item=>{
     const same=active.filter(other=>other.name===item.name);
@@ -27,13 +27,13 @@ export function buildDemoValidationReport(room:RoomLayout,state=demoOverlapHighl
   }));
   const collisionPairs=new Set(state.findings.filter(item=>item.type==='BODY_COLLISION'&&item.otherFurnitureId).map(item=>pairKey(item.furnitureId,item.otherFurnitureId!)));
   const outside=new Set(state.findings.filter(item=>item.type==='OUT_OF_BOUNDS').map(item=>item.furnitureId));
-  const grouped=new Map<string,DemoValidationItem>();
+  const grouped=new Map<string,ValidationItem>();
   for(const finding of state.findings){
     const owner=labels.get(finding.furnitureId),other=finding.otherFurnitureId?labels.get(finding.otherFurnitureId):undefined;
     if(!owner)continue;
     if(finding.type==='ZONE_INTRUSION'&&((outside.has(finding.furnitureId)&&!finding.otherFurnitureId)||finding.otherFurnitureId&&collisionPairs.has(pairKey(finding.furnitureId,finding.otherFurnitureId))))continue;
     const ids=active.filter(item=>item.id===finding.furnitureId||item.id===finding.otherFurnitureId).map(item=>item.id);
-    let key:string,kind:DemoValidationKind,message:string;
+    let key:string,kind:ValidationKind,message:string;
     if(finding.type==='BODY_COLLISION'){
       key=`pair:${pairKey(finding.furnitureId,finding.otherFurnitureId!)}`;kind='collision';
       message='두 가구의 본체가 겹칩니다. 서로 떨어지도록 위치를 조정해 주세요.';

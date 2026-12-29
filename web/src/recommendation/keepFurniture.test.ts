@@ -5,7 +5,7 @@ import current from './currentUpload.fixture.json';
 import {apiClient} from '../api/client';
 import {getRecentUploadedRooms} from '../api/rooms';
 import {isFixtureFurniture} from '../config/fixtureType';
-import {buildDemoValidationReport} from '../pages/demoValidation';
+import {buildValidationReport} from '../workspace/validationReport';
 import type {RoomLayout} from '../types';
 import {findAlternatives} from './alternatives';
 import {generateRecommendations,type RecommendationOptions} from './engine';
@@ -27,7 +27,7 @@ describe('scanned rooms that keep their furniture',()=>{
     for(const {room:next} of result.proposals) {
       expect(types(next)).toEqual(types(room));
       expect(validateRecommendationLayout(next).valid).toBe(true);
-      expect(buildDemoValidationReport(next).errors).toBe(0);
+      expect(buildValidationReport(next).errors).toBe(0);
       for(const item of room.furniture.filter(isFixtureFurniture)) expect(next.furniture.find(other=>other.id===item.id)).toEqual(item);
     }
     expect(room).toEqual(before);

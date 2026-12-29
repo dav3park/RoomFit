@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {createCustomRoom} from '../config/customRoom';
 import type {OpeningForm} from '../config/wallOpenings';
 import {obbOverlap} from '../geometry/obb';
-import {demoDoorSwing} from '../pages/demoPlacement';
+import {doorSwing} from '../workspace/placementRules';
 import {generateRecommendations} from './engine';
 import {blockedWindows,prepareFurniture,validateRecommendationLayout} from './layoutValidation';
 
@@ -24,7 +24,7 @@ describe('recommendations for a hand-made room',()=>{
       const placed=room.furniture.map(prepareFurniture);
       expect(placed.length).toBeGreaterThan(0);
       for(const entry of placed){
-        if(entry.type!=='rug')for(const item of room.doors)expect(obbOverlap(demoDoorSwing(room,item),entry.body),entry.item.name).toBe(false);
+        if(entry.type!=='rug')for(const item of room.doors)expect(obbOverlap(doorSwing(room,item),entry.body),entry.item.name).toBe(false);
         if(entry.type!=='curtain_blind')expect(blockedWindows(room,entry,placed),entry.item.name).toEqual([]);
       }
     }

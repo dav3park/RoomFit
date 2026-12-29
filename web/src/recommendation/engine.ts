@@ -12,7 +12,7 @@ import { MAX_ACTIVE_FURNITURE } from '../config/furnitureAdditionPolicy';
 import { FURNITURE_SELECTION_ITEMS } from '../config/furnitureSelectionCatalog';
 import { calculateRotatedFootprint, resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
 import { designScore, designFeatures, functionalPlacement, layoutDistance, nearestWall, relatedPoses, wallPoses, worldPosition, floorCentroid, localPosition } from './designGuidelines';
-import { demoFloorContains } from '../pages/demoPlacement';
+import { isOnRoomFloor } from '../workspace/placementRules';
 import { createPlacementCheck, furnitureType, prepareFurniture, validateRecommendationLayout, validateCirculation, createCirculationGrid, existingCirculationReasons, type CirculationGrid, type LayoutValidation, type PreparedFurniture } from './layoutValidation';
 
 import { recommendationRandom, sampleWeighted } from './sampling';
@@ -196,7 +196,7 @@ function positionScore(item:Furniture,placed:readonly PreparedFurniture[],room:R
   let score=rolePlacementScore(room,item,placed.map(entry=>entry.item))-(wall?.distance??0)*(['bed','sofa_bed'].includes(type)?14:6);
   if(['bed','sofa_bed','sofa'].includes(type)&&wall) score+=wall.wall.id===room.walls[attempt%room.walls.length]?.id?18:0;
   const front=worldPosition(item,0,local.maxZ+.5);
-  if(!demoFloorContains(room,front)) score-=20;
+  if(!isOnRoomFloor(room,front)) score-=20;
   let mass=item.dimensions.width*item.dimensions.depth;
   let x=(item.position.x-center.x)*mass,z=(item.position.z-center.z)*mass;
   for(const other of placed) if(!['rug','curtain_blind','monitor','tv'].includes(other.type)) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { demoDoorSwing } from "../../pages/demoPlacement";
+import { doorSwing } from "../../workspace/placementRules";
 import type { Opening, RoomLayout, WallSegment } from "../../types";
 import { createCustomRoom } from "../customRoom";
 import { applyOpenings, dragOpening, nameWalls, newOpening, placeOpenings, readOpenings, unchangedOpenings, type OpeningForm } from "../wallOpenings";
@@ -55,7 +55,7 @@ describe("doors and windows of a room that already exists", () => {
     expect(door.wallId).toBe(bottom.id);
     expect(door.position.x).toBeCloseTo(-2 + 0.3 + 0.861 / 2);
     expect(door.position.z).toBeCloseTo(1.5);
-    for (const point of demoDoorSwing(next, door)) expect(point.z).toBeLessThanOrEqual(1.5 + 1e-9);
+    for (const point of doorSwing(next, door)) expect(point.z).toBeLessThanOrEqual(1.5 + 1e-9);
   });
 
   it("changes the height of a window only when it starts or stops reaching the floor", () => {

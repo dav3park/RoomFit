@@ -2,7 +2,7 @@ import type { Furniture, RoomLayout, Vector2D } from '../types';
 import { resolveFurnitureLocalFootprint } from '../components/room/furnitureBoundary';
 import { clearanceZonesWorld } from '../geometry/clearance';
 import { obbOverlap } from '../geometry/obb';
-import { demoFloorContains } from '../pages/demoPlacement';
+import { isOnRoomFloor } from '../workspace/placementRules';
 import { doorFrame, furnitureType, prepareFurniture } from './layoutValidation';
 
 // Functional relationships, balance and alignment follow Merrell et al. (2011).
@@ -78,10 +78,10 @@ export function designScore(items: readonly Furniture[], room: RoomLayout, focus
       }
     }
     const front=worldPosition(item,0,local.maxZ+.5);
-    if(!demoFloorContains(room,front)) score-=8;
+    if(!isOnRoomFloor(room,front)) score-=8;
     // Count invaded approach zones; hard opening/body checks are separate.
     for(const zone of clearanceZonesWorld({...item,sourceType:entry.type,rotationY:-item.rotationY})) {
-      if(zone.corners.some(point=>!demoFloorContains(room,point))) score-=3;
+      if(zone.corners.some(point=>!isOnRoomFloor(room,point))) score-=3;
       for(const other of entries) if(other!==entry&&!['rug','curtain_blind','monitor','tv'].includes(other.type)
         &&!(entry.type==='desk'&&other.type==='desk_chair')&&obbOverlap(zone.corners,other.body)) score-=5;
     }

@@ -13,6 +13,11 @@ function roundMeshPoints(key: string, value: unknown): unknown {
   return value.map(point => typeof point === 'number' ? Math.round(point * 1e5) / 1e5 + 0 : point);
 }
 
+/** The model as it is downloaded. */
+export function shippedModel(json: string): string {
+  return JSON.stringify(JSON.parse(json), roundMeshPoints);
+}
+
 /** Compact model JSON before hashing; source geometry and development files stay intact. */
 export function furnitureModelAssets(): Plugin {
   let base = '/';
@@ -25,7 +30,7 @@ export function furnitureModelAssets(): Plugin {
     async load(id) {
       const [file, query] = id.split('?');
       if (!/\/data\/furniture\/variants\/[^/]+\.json$/.test(file) || !new URLSearchParams(query).has('url')) return;
-      const source = JSON.stringify(JSON.parse(await readFile(file, 'utf8')), roundMeshPoints);
+      const source = shippedModel(await readFile(file, 'utf8'));
       const hash = createHash('sha256').update(source).digest('hex').slice(0, 12);
       const fileName = `${assetsDir}/${basename(file, '.json')}-${hash}.json`;
       this.emitFile({type:'asset', fileName, source});

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0",
   "catalogVersion": "2026-10-18.1",
-  "sourceHash": "sha256:baaec272a9b749014abbd53865c6173d0c5d8e52a829b28ea2417537678c3bc6",
+  "sourceHash": "sha256:15ca6adb15acb323e9612cc046c677a4b1b12747a97407223472f3dff103ae58",
   "variantCount": 193,
   "typeAliases": {
     "bed": "bed",

@@ -1,4 +1,4 @@
-import type { FormEvent, MouseEvent, ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FiBox,
@@ -20,6 +20,7 @@ import {
   type SampleRoomCard,
   type UploadedRoomCard,
 } from "../api/rooms";
+import CustomRoomDialog from "../components/rooms/CustomRoomDialog";
 import PairingDialog from "../components/rooms/PairingDialog";
 import { startAppRoomsPolling, type AppRoomsPollingController } from "../config/appRoomsPolling";
 import { clearBrowserRoomOrigin, getBrowserRoomOrigin } from "../config/browserRoomOrigins";
@@ -30,13 +31,7 @@ import {
   readPendingClientHandoff,
 } from "../config/clientScope";
 import { hasConfirmedLayout } from "../config/confirmedLayouts";
-import {
-  createCustomRoom,
-  readSelectedCustomRoom,
-  type CustomRoomCard,
-  type CustomRoomFormErrors,
-  type CustomRoomFormValues,
-} from "../config/customRoom";
+import { readSelectedCustomRoom, type CustomRoomCard } from "../config/customRoom";
 import { clearPairedAppClientId, getPairedAppClientId } from "../config/pairedAppClient";
 import { commitRoomHandoff, toHandoffErrorMessage } from "../config/roomHandoff";
 import { initializeRoomSetupSession } from "../config/roomSetupSession";
@@ -54,11 +49,6 @@ const selectedRoomStorageKeys = [
   "roomfit:selectedRoomSize",
   "roomfit:selectedRoomLayout",
 ];
-const initialCustomRoomForm: CustomRoomFormValues = {
-  name: "직접 만든 방",
-  width: "",
-  depth: "",
-};
 
 type OwnedRoomScope = Exclude<RoomCardScope, "PUBLIC">;
 
@@ -107,12 +97,11 @@ export default function Rooms() {
   const [customRoom, setCustomRoom] = useState<CustomRoomCard | null>(() => readSelectedCustomRoom());
   const [isCustomRoomDialogOpen, setIsCustomRoomDialogOpen] = useState(false);
   const [isPairingDialogOpen, setIsPairingDialogOpen] = useState(false);
-  const [customRoomForm, setCustomRoomForm] = useState<CustomRoomFormValues>(initialCustomRoomForm);
-  const [customRoomErrors, setCustomRoomErrors] = useState<CustomRoomFormErrors>({});
   const [initialHandoff] = useState(() => readPendingClientHandoff());
   const [isHandoffResolving, setIsHandoffResolving] = useState(Boolean(initialHandoff));
   const handoffRoomRef = useRef<UploadedRoomCard | null>(null);
   const pairingTriggerRef = useRef<HTMLButtonElement>(null);
+  const customRoomTriggerRef = useRef<HTMLButtonElement>(null);
   const appRoomsPollingRef = useRef<AppRoomsPollingController | null>(null);
 
   useEffect(() => {
@@ -270,17 +259,15 @@ export default function Rooms() {
     setSelectedCardKey(key);
   };
 
-  const submitCustomRoom = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const result = createCustomRoom(customRoomForm);
-    if (!result.success) {
-      setCustomRoomErrors(result.errors);
-      return;
-    }
-    setCustomRoom(result.room);
-    selectRoom(result.room, "BROWSER", browserClientId);
-    setCustomRoomErrors({});
+  const closeCustomRoomDialog = () => {
     setIsCustomRoomDialogOpen(false);
+    window.setTimeout(() => customRoomTriggerRef.current?.focus(), 0);
+  };
+
+  const addCustomRoom = (room: CustomRoomCard) => {
+    setCustomRoom(room);
+    selectRoom(room, "BROWSER", browserClientId);
+    closeCustomRoomDialog();
   };
 
   const removeOwnedRoom = async (
@@ -454,7 +441,7 @@ export default function Rooms() {
                 </>
               )}
               {customRoom && <CustomRoomCardButton room={customRoom} selected={selectedCardKey === `custom:${customRoom.layoutId}`} onSelect={() => selectRoom(customRoom, "BROWSER", browserClientId)} />}
-              <button type="button" onClick={() => { setCustomRoomForm(initialCustomRoomForm); setCustomRoomErrors({}); setIsCustomRoomDialogOpen(true); }} aria-haspopup="dialog" className="flex min-h-63.5 flex-col items-center justify-center rounded-lg border border-dashed border-[#d9d9d9] bg-white p-5 text-center transition-colors hover:bg-[#f6f6f6]">
+              <button ref={customRoomTriggerRef} type="button" onClick={() => setIsCustomRoomDialogOpen(true)} aria-haspopup="dialog" className="flex min-h-63.5 flex-col items-center justify-center rounded-lg border border-dashed border-[#d9d9d9] bg-white p-5 text-center transition-colors hover:bg-[#f6f6f6]">
                 <span className="grid h-16 w-16 place-items-center rounded-full border border-[#d7d7d7]"><FiPlus className="h-8 w-8" /></span>
                 <strong className="mt-8 block text-base font-bold">직접 만들기</strong>
                 <span className="mt-2 text-sm text-[#777777]">새 공간 만들기</span>
@@ -465,7 +452,7 @@ export default function Rooms() {
       </section>
 
       {isPairingDialogOpen && <PairingDialog onClose={closePairingDialog} onPaired={handlePairedApp} />}
-      {isCustomRoomDialogOpen && <CustomRoomDialog form={customRoomForm} errors={customRoomErrors} onChange={setCustomRoomForm} onClose={() => setIsCustomRoomDialogOpen(false)} onSubmit={submitCustomRoom} />}
+      {isCustomRoomDialogOpen && <CustomRoomDialog onClose={closeCustomRoomDialog} onCreate={addCustomRoom} />}
     </main>
   );
 }
@@ -514,21 +501,6 @@ function CustomRoomCardButton({ room, selected, onSelect }: { room: CustomRoomCa
   );
 }
 
-function CustomRoomDialog({ form, errors, onChange, onClose, onSubmit }: { form: CustomRoomFormValues; errors: CustomRoomFormErrors; onChange(value: CustomRoomFormValues): void; onClose(): void; onSubmit(event: FormEvent<HTMLFormElement>): void }) {
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/45 px-5 py-10">
-      <section role="dialog" aria-modal="true" aria-labelledby="custom-room-dialog-title" className="w-full max-w-lg rounded-lg bg-white p-6 shadow-2xl sm:p-8">
-        <h2 id="custom-room-dialog-title" className="text-2xl font-extrabold">직접 만들기</h2><p className="mt-2 text-sm text-[#666666]">가로와 세로 길이를 입력해 빈 공간을 만듭니다.</p>
-        <form className="mt-7 space-y-5" onSubmit={onSubmit} noValidate>
-          <CustomRoomField id="custom-room-name" label="방 이름" value={form.name} error={errors.name} onChange={(name) => onChange({ ...form, name })} />
-          <div className="grid gap-5 sm:grid-cols-2"><CustomRoomField id="custom-room-width" label="가로 길이" unit="m" value={form.width} error={errors.width} inputMode="decimal" onChange={(width) => onChange({ ...form, width })} /><CustomRoomField id="custom-room-depth" label="세로 길이" unit="m" value={form.depth} error={errors.depth} inputMode="decimal" onChange={(depth) => onChange({ ...form, depth })} /></div>
-          <div className="flex justify-end gap-3 pt-3"><button type="button" onClick={onClose} className="rounded-full border border-[#d8d8d8] px-6 py-3 text-sm font-bold">취소</button><button type="submit" className="rounded-full bg-[#111111] px-7 py-3 text-sm font-bold text-white">적용</button></div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
 function RetryNotice({ message, onRetry }: { message: string; onRetry(): void }) { return <div role="alert" className="mb-5 flex flex-wrap items-center justify-between gap-3 border-l-4 border-[#b42318] bg-[#fff4f2] px-4 py-3 text-sm font-semibold text-[#8a1c14]"><span>{message}</span><button type="button" onClick={onRetry} className="inline-flex items-center gap-1 rounded-full border border-[#d9a39d] px-3 py-1.5 text-xs font-bold"><FiRefreshCw />다시 시도</button></div>; }
 function ErrorNotice({ message }: { message: string }) { return <div role="alert" className="mb-5 border-l-4 border-[#b42318] bg-[#fff4f2] px-4 py-3 text-sm font-semibold text-[#8a1c14]">{message}</div>; }
 function SuccessNotice({ message }: { message: string }) { return <div role="status" className="mb-5 border-l-4 border-[#16803a] bg-[#eefbf1] px-4 py-3 text-sm font-semibold text-[#16803a]">{message}</div>; }
@@ -550,4 +522,3 @@ function getInitialSelectedCardKey() {
 
 function InfoRow({ icon, title, description }: { icon: ReactNode; title: string; description: string }) { return <div className="flex gap-5"><span className="mt-1 text-[#111111]">{icon}</span><span><strong className="block text-base font-bold">{title}</strong><span className="mt-2 block text-sm leading-[1.6] text-[#777777]">{description}</span></span></div>; }
 function RoomPreview({ tone, thumbnailUrl, alt, empty = false }: { tone: string; thumbnailUrl?: string; alt: string; empty?: boolean }) { if (thumbnailUrl) return <div className="room-preview"><img src={thumbnailUrl} alt={alt} className="h-full w-full object-cover" /></div>; return <div className={`room-preview room-preview-${tone}`}><span className="room-wall room-wall-left" /><span className="room-wall room-wall-right" /><span className="room-floor" />{!empty && <><span className="room-window" /><span className="room-bed" /><span className="room-table" /><span className="room-rug" /><span className="room-plant" /></>}</div>; }
-function CustomRoomField({ id, label, unit, value, error, inputMode, onChange }: { id: string; label: string; unit?: string; value: string; error?: string; inputMode?: "decimal"; onChange(value: string): void }) { const errorId = `${id}-error`; return <label htmlFor={id} className="block text-sm font-bold text-[#222222]">{label}<span className="relative mt-2 block"><input id={id} type="text" inputMode={inputMode} value={value} aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined} onChange={(event) => onChange(event.target.value)} className={`h-12 w-full rounded-md border bg-white px-4 pr-10 text-base font-semibold outline-none ${error ? "border-[#b42318]" : "border-[#d7d7d7] focus:border-[#111111]"}`} />{unit && <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-[#666666]">{unit}</span>}</span>{error && <span id={errorId} className="mt-2 block text-xs font-semibold text-[#b42318]">{error}</span>}</label>; }

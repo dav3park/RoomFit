@@ -498,8 +498,8 @@ function toRoomLayout(item: SampleRoomApiItem): RoomLayout {
       environment: "bright-neutral-studio",
     },
     walls,
-    doors: toOpenings(item.openings, "door", "현관", width, depth, walls, scannedWalls),
-    windows: toOpenings(item.openings, "window", "창문", width, depth, walls, scannedWalls),
+    doors: toOpenings(item.openings, "door", width, depth, walls, scannedWalls),
+    windows: toOpenings(item.openings, "window", width, depth, walls, scannedWalls),
     furniture: item.furniture.map((furniture) => toFurniture(furniture, width, depth)),
   };
 }
@@ -552,15 +552,16 @@ function toWallSegment(
   };
 }
 
+const OPENING_LABELS = { door: "현관", window: "창문" } as const;
+
 // Picks every opening of `type` (a room can have more than one door or
 // window) rather than just the first — the old `.find()`-based version
-// silently dropped every opening past the first match of each type. Falls
-// back to a single synthesized opening only when none exist at all, so demo
-// rooms without real opening data still render something reasonable.
+// silently dropped every opening past the first match of each type. A room
+// without any stays without: a made-up door would block furniture in the wrong
+// place and hide the "no door information" warning.
 function toOpenings(
   openings: SampleRoomApiItem["openings"],
   type: "door" | "window",
-  label: string,
   roomWidth: number,
   roomDepth: number,
   walls: WallSegment[],
@@ -568,11 +569,7 @@ function toOpenings(
 ): Opening[] {
   const matches = openings.filter((opening) => opening.type === type);
 
-  if (matches.length === 0) {
-    return [toOpening(defaultOpening(type, roomWidth), label, roomWidth, roomDepth, walls, scannedWalls)];
-  }
-
-  return matches.map((opening, index) => toOpening(opening, label, roomWidth, roomDepth, walls, scannedWalls, index));
+  return matches.map((opening, index) => toOpening(opening, OPENING_LABELS[type], roomWidth, roomDepth, walls, scannedWalls, index));
 }
 
 // The backend only ever sends a symbolic wall side ("north"/"east"/...) plus a
@@ -663,16 +660,13 @@ function snapToWall(
   return { position: { x: chosen.x, z: chosen.z }, rotationY: chosen.rotationY, wallId: chosen.wallId };
 }
 
-function defaultOpening(type: "door" | "window", roomWidth: number): SampleRoomApiItem["openings"][number] {
-  return {
-    id: type === "door" ? "door-main" : "window-main",
-    type,
-    wall: type === "door" ? "south" : "north",
-    offset: type === "door" ? roomWidth * 0.25 : roomWidth * 0.65,
-    width: type === "door" ? 0.8 : 1.4,
-    height: type === "door" ? 2.1 : 1.2,
-    sillHeight: type === "door" ? null : 0.9,
-  };
+/** A door or window on one of `walls`, exactly as the same opening looks after it was saved and loaded again. */
+export function createWallOpening(
+  opening: SampleRoomApiItem["openings"][number],
+  room: { width: number; depth: number; walls: WallSegment[] },
+  index = 0,
+): Opening {
+  return toOpening(opening, OPENING_LABELS[opening.type === "door" ? "door" : "window"], room.width, room.depth, room.walls, room.walls, index);
 }
 
 function toOpening(

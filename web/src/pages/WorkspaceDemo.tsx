@@ -18,6 +18,7 @@ import {buildDemoValidationReport} from './demoValidation';
 import DemoValidationPanel from './DemoValidationPanel';
 import {emptyHistory,historyShortcut,recordChange,redoChange,undoChange,type LayoutHistory} from './layoutHistory';
 import ConfirmIssuesDialog from './ConfirmIssuesDialog';
+import OpeningsDialog from '../components/rooms/OpeningsDialog';
 import RecommendationAlternatives from './RecommendationAlternatives';
 import type {RecommendationAlternative} from '../recommendation/alternatives';
 import type {RecommendationWorkerMessage} from '../recommendation/worker';
@@ -114,6 +115,8 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
   const dragStart = useRef<LayoutSnapshot | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [confirmingIssues, setConfirmingIssues] = useState(false);
+  const [editingOpenings, setEditingOpenings] = useState(false);
+  const openingsButton = useRef<HTMLButtonElement>(null);
   const consultationDraft = useDesignConsultationDraft(() => latestRoom.current, invalidateConsultationRecommendations);
   const stage = useRef<HTMLElement>(null);
   // On a phone a toolbar next to the furniture would cover the furniture, so it sits at the bottom of the screen.
@@ -328,6 +331,13 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
     if (buildDemoValidationReport(latestRoom.current).errors) setConfirmingIssues(true);
     else void serviceAction('next');
   }
+  function closeOpenings() { setEditingOpenings(false); requestAnimationFrame(() => openingsButton.current?.focus()); }
+  function saveOpenings(next: RoomLayout) {
+    const problems = buildDemoValidationReport(next).errors - buildDemoValidationReport(latestRoom.current).errors;
+    changeRoom(next); closeOpenings();
+    if (compact) setPanelOpen(false); // It covers the room that just changed.
+    setNotice(problems > 0 ? '문·창문을 바꿨습니다. 바뀐 자리와 맞지 않는 가구가 있어요. 검증 · 결과 메뉴에서 확인해 주세요.' : '문·창문을 바꿨습니다.');
+  }
   function showFurniture(id: string) {
     setSelectedId(id);
     if(window.innerWidth<=760)setPanelOpen(false);
@@ -362,7 +372,7 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
 
   </div>;
 
-  return <main className={`workspace-demo ${service ? 'workspace-service' : ''}`} aria-busy={busy || generating || preparing} data-saving={busy}>
+  return <><main className={`workspace-demo ${service ? 'workspace-service' : ''}`} aria-busy={busy || generating || preparing} data-saving={busy}>
     <header className="demo-header">
       <Link to="/" className="demo-logo">ROOMFIT</Link>
       <span className="demo-name">배치 작업실 {!service && <span className="demo-badge">UI 데모</span>}</span>
@@ -379,7 +389,8 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
         <div className="demo-panel-heading"><h2>{tools.find(item => item.id === tool)!.label}</h2><button aria-label="작업 패널 닫기" className="demo-icon-button" onClick={closePanel}><FiX /></button></div>
         <div className="demo-panel-content">
           {tool === 'room' && <>
-            {service ? <><h3>{room.name}</h3><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>다른 공간 선택</button></> : <>            <label className="demo-field">샘플 방<select value={roomChoice} onChange={event => setRoomChoice(event.target.value)}>{DEMO_ROOMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            {service ? <><h3>{room.name}</h3><button className="demo-outline" disabled={busy} onClick={() => void serviceAction('choose')}>다른 공간 선택</button>
+              <section className="demo-section"><h3>문 · 창문</h3><p className="demo-help">문 {room.doors.length}개 · 창문 {room.windows.length}개. 실제 방과 다르면 옮기거나 더하고 지울 수 있어요.</p><button ref={openingsButton} type="button" className="demo-outline" disabled={busy || generating || preparing || !!candidate || !!pending || !room.walls.length} onClick={() => setEditingOpenings(true)}>문·창문 수정</button></section></> : <>            <label className="demo-field">샘플 방<select value={roomChoice} onChange={event => setRoomChoice(event.target.value)}>{DEMO_ROOMS.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             <p className="demo-help">불러오면 현재 데모 편집이 초기화됩니다.</p>
             <Button onClick={() => loadRoom()} className="w-full">선택한 샘플 불러오기</Button>
             <details className="demo-section"><summary>스캔한 방 불러오기</summary><p className="demo-help">실제 서비스는 RoomPlan 업로드와 앱 페어링을 지원합니다. 여기서는 선택한 샘플로 불러오기 흐름만 확인합니다.</p><button className="demo-outline" onClick={() => loadRoom(true)}>샘플로 불러오기 체험</button><p className="demo-help">파일 전송 및 앱 연결은 실행하지 않습니다.</p></details>
@@ -491,7 +502,8 @@ export default function WorkspaceDemo({service}: {service?: WorkspaceService}) {
       onFix={() => { setConfirmingIssues(false); setTool('results'); setPanelOpen(true); requestAnimationFrame(() => panelToggle.current?.focus()); }}
       onShow={id => { setConfirmingIssues(false); showFurniture(id); }}
       onContinue={() => { setConfirmingIssues(false); void serviceAction('next'); }} />}
-  </main>;
+  </main>
+  {editingOpenings && <OpeningsDialog room={room} onClose={closeOpenings} onSave={saveOpenings} />}</>;
 }
 
 function DimensionControl({ label, displayLabel = label, value, base, disabled = false, onChange, onSet }: { label: string; displayLabel?: string; value: number; base: number; disabled?: boolean; onChange: (delta: number) => void; onSet: (value: number) => void }) {

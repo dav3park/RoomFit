@@ -1,13 +1,14 @@
 import {describe,expect,it} from 'vitest';
-import {createCustomRoom,type CustomOpeningForm} from '../config/customRoom';
+import {createCustomRoom} from '../config/customRoom';
+import type {OpeningForm} from '../config/wallOpenings';
 import {obbOverlap} from '../geometry/obb';
 import {demoDoorSwing} from '../pages/demoPlacement';
 import {generateRecommendations} from './engine';
 import {blockedWindows,prepareFurniture,validateRecommendationLayout} from './layoutValidation';
 
-const door:CustomOpeningForm={id:'door-1',type:'door',wall:'south',start:'0.2',width:'0.8'};
-const window:CustomOpeningForm={id:'window-1',type:'window',wall:'north',start:'',width:'1.4'};
-const rooms:[string,string,string,CustomOpeningForm[]][]=[
+const door:OpeningForm={id:'door-1',type:'door',wall:'south',start:'0.2',width:'0.8'};
+const window:OpeningForm={id:'window-1',type:'window',wall:'north',start:'',width:'1.4'};
+const rooms:[string,string,string,OpeningForm[]][]=[
   ['a small studio','3','4.5',[door,window]],
   ['a door on the long wall and a balcony window','3.6','5',[{...door,wall:'west',start:'3.8'},{...window,fullHeight:true}]],
   ['an entrance and a bathroom door','4','5',[door,{...door,id:'door-2',wall:'east',start:'3.5',width:'0.7'},window]],

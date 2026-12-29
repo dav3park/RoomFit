@@ -63,7 +63,7 @@
 | 작업실 추천은 서버가 아니라 브라우저에서 계산한다 | `web/src/recommendation/engine.ts` (Web Worker) | 예산·조화 조건을 `AgentContext`에만 넣으면 적용되지 않는다 |
 | 추천 seed는 이미 매번 바뀐다. 중복은 상품 부족 영향이 크다 | `WorkspaceDemo.tsx`, `furniture-catalog.json` | 미드센추리 침대·소파가 각각 1종이다 |
 | 카탈로그 193종의 가격이 모두 없다 | `furniture-catalog.json` | 가격 UI보다 데이터가 먼저다 |
-| (해결, PR 2-2) 직접 만든 방에 문·창을 넣을 수 있다. 이미 만든 방의 문·창은 아직 고칠 수 없다 | `CustomRoomDialog.tsx`, `customRoom.ts` | 문·창 없이 저장한 예전 방은 다시 만들어야 한다 |
+| (해결, PR 2-2) 직접 만든 방에 문·창을 넣고, 이미 있는 방(스캔 포함)의 문·창은 작업실에서 고칠 수 있다 | `OpeningsEditor.tsx`, `wallOpenings.ts` | 고친 문·창은 작업실 저장본에만 있다. 서버의 방 원본은 스캔한 그대로다 |
 | UUID가 URL에 실리고 페어링 코드가 만료되지 않는다 | `BackendConfig.webHandoffURL()`, `ClientPairingCodeService` | 공개 전에 바꿔야 한다 |
 | 운영 스키마를 `ddl-auto=update`로 관리한다 | `.github/workflows/backend-ci.yml` | 데이터 변환과 이력 관리가 어렵다 |
 
@@ -210,7 +210,7 @@
 - [ ] 실측 방은 3-4 원룸 지도에서 제공
 - [x] 크기 입력에 문·창 위치 추가. 평면도에서 끌거나 숫자로 입력한다.
 - [x] 문·창이 없는 방을 다시 열 때 가짜 문·창을 만들어 넣던 처리 제거
-- [ ] 이미 만든 방의 문·창 수정
+- [x] 이미 만든 방의 문·창 수정. 작업실 `방 · 스캔 보정`에서 고치고, 직사각형이 아닌 스캔 방도 된다.
 - [ ] 구형 샘플을 벽 다각형 형식으로 변환
 
 ### PR 2-3. 가격과 예산

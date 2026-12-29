@@ -1,21 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "../../api/client";
-import { getRoomById, toRoomUploadRequest } from "../../api/rooms";
+import { createRectangularWalls, getRoomById, toRoomUploadRequest } from "../../api/rooms";
 import { demoDoorSwing } from "../../pages/demoPlacement";
-import { createCustomRoom, dragOpening, placeOpenings, type CustomOpeningForm, type RoomSide } from "../customRoom";
+import { createCustomRoom } from "../customRoom";
+import { dragOpening, placeOpenings, type OpeningForm } from "../wallOpenings";
 
-const door = (values: Partial<CustomOpeningForm> = {}): CustomOpeningForm =>
+const door = (values: Partial<OpeningForm> = {}): OpeningForm =>
   ({ id: "door-1", type: "door", wall: "south", start: "", width: "0.8", ...values });
-const window = (values: Partial<CustomOpeningForm> = {}): CustomOpeningForm =>
+const window = (values: Partial<OpeningForm> = {}): OpeningForm =>
   ({ id: "window-1", type: "window", wall: "north", start: "", width: "1.4", ...values });
-const create = (...openings: CustomOpeningForm[]) => createCustomRoom({ name: "방", width: "4", depth: "3", openings });
-function layoutOf(...openings: CustomOpeningForm[]) {
+const create = (...openings: OpeningForm[]) => createCustomRoom({ name: "방", width: "4", depth: "3", openings });
+function layoutOf(...openings: OpeningForm[]) {
   const result = create(...openings);
   if (!result.success) throw new Error(JSON.stringify(result.errors));
   return result.room.layout;
 }
-function errorOf(id: string, ...openings: CustomOpeningForm[]) {
+function errorOf(id: string, ...openings: OpeningForm[]) {
   const result = create(...openings);
   return result.success ? undefined : result.errors.openings?.[id];
 }
@@ -24,7 +25,7 @@ describe("doors and windows of a hand-made room", () => {
   afterEach(() => vi.restoreAllMocks());
 
   // "start" is what a tape measure gives: from the left (or top) corner of the plan to the nearer edge.
-  it.each<[RoomSide, number, number]>([
+  it.each<[string, number, number]>([
     ["north", -2 + 0.3 + 0.4, -1.5],
     ["south", -2 + 0.3 + 0.4, 1.5],
     ["west", -2, -1.5 + 0.3 + 0.4],
@@ -93,7 +94,7 @@ describe("doors and windows of a hand-made room", () => {
   });
 
   it("still says where an opening that sticks out would go, so the plan can show it", () => {
-    const { spans, errors } = placeOpenings([door({ start: "9" })], { width: 4, depth: 3 });
+    const { spans, errors } = placeOpenings([door({ start: "9" })], createRectangularWalls(4, 3));
     expect(spans["door-1"]).toMatchObject({ start: 3.2, width: 0.8 });
     expect(errors["door-1"]).toBeTruthy();
   });
@@ -106,7 +107,7 @@ describe("doors and windows of a hand-made room", () => {
 });
 
 describe("dragging an opening on the plan", () => {
-  const room = { width: 4, depth: 3 };
+  const room = createRectangularWalls(4, 3);
   it("follows the nearest wall in 5 cm steps", () => {
     expect(dragOpening({ x: 0.52, z: 1.2 }, room, 0.8)).toEqual({ wall: "south", start: "2.1" });
     expect(dragOpening({ x: -1.9, z: 0 }, room, 0.8)).toEqual({ wall: "west", start: "1.1" });
